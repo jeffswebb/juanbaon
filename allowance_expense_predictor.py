@@ -791,7 +791,7 @@ def run_nicegui_app():
         apply_ui()
         refresh_history_ui()
 
-    port = int(os.environ.get("PORT", 8555))
+port = int(os.environ.get("PORT", 8555))
 ui.run(host="0.0.0.0", port=port, reload=False, show=False)
 
 def main():
