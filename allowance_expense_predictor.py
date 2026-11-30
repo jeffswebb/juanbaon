@@ -299,7 +299,7 @@ I18N = {
         "bd_fare": lambda r: f"Pamasahe: ₱{r['fare']:.2f}",
         "bd_load": lambda r: f"Load: ₱{r['school_load']:.2f}",
         "bd_food": lambda r: f"Est. Food / Extra: ₱{r['est_food']:.2f}",
-        "bd_proj": lambda r: f"Est. Total ({r['daily_budget'] and int(round(r['projected_period_spend'] / max(0.01, r['hybrid_pred']))) or 1}d): ₱{r['projected_period_spend']:.2f}",
+        "bd_proj": lambda r: f"Est. Total: ₱{r['projected_period_spend']:.2f}",
         "c1_badge": "◆ RULE ENGINE",
         "c1_title": "Custom Algorithm",
         "c1_sub": "Budget, ipon, at kahapon logic",
@@ -477,7 +477,6 @@ def index_page():
     def pal():
         return _get_palette()
 
-    # HOW IT WORKS MODAL DIALOG
     how_dialog = ui.dialog()
     with how_dialog:
         how_card = ui.column().classes("w-full max-w-[540px] p-6 rounded-2xl gap-4")
@@ -504,7 +503,6 @@ def index_page():
             with ui.row().classes("w-full justify-end"):
                 how_close_btn = ui.button("", on_click=how_dialog.close).classes("ui-btn font-head font-bold px-4 py-1")
 
-    # LOG ACTUAL SPENT MODAL DIALOG
     actual_dialog = ui.dialog()
     with actual_dialog:
         actual_card = ui.column().classes("w-full max-w-[400px] p-5 rounded-2xl gap-3")
@@ -518,7 +516,6 @@ def index_page():
     shell = ui.row().classes("w-full max-w-[1060px] mx-auto items-start gap-4 flex-wrap md:flex-nowrap")
 
     with shell:
-        # LEFT SIDEBAR TABS & CONTROLS (PRESETS REMOVED)
         side_box = ui.column().classes("w-full md:w-[235px] shrink-0 p-5 rounded-2xl gap-3")
         with side_box:
             brand_lbl = ui.label("").classes("font-mono-num text-base font-bold tracking-wider")
@@ -532,7 +529,6 @@ def index_page():
             mode_btn = ui.button("", on_click=lambda: toggle_mode()).classes("ui-btn font-head text-xs font-bold w-full justify-start px-4 py-2")
             lang_btn = ui.button("", on_click=lambda: toggle_lang()).classes("ui-btn font-head text-xs font-bold w-full justify-start px-4 py-2")
 
-        # RIGHT CONTENT COLUMN
         right_col = ui.column().classes("flex-1 min-w-0 w-full gap-4")
         with right_col:
             hero_box = ui.column().classes("w-full p-6 rounded-2xl gap-2")
@@ -546,7 +542,6 @@ def index_page():
                 hero_sub_lbl = ui.label("").classes("text-sm")
                 status_lbl = ui.label("").classes("text-xs font-bold")
 
-            # TAB 1: PREDICTOR
             pred_panel = ui.column().classes("w-full p-6 rounded-2xl gap-4 tab-panel")
             with pred_panel:
                 sec1_title_lbl = ui.label("").classes("font-head text-xl font-bold")
@@ -602,7 +597,6 @@ def index_page():
                         c3_sub_lbl = ui.label("").classes("text-xs")
                         hybrid_val_lbl = ui.label(f"₱{PRED_HOLDER['data']['hybrid_pred']:.2f}").classes("font-mono-num text-3xl font-bold")
 
-            # TAB 2: HISTORY & ACTUAL SPENT TRACKER
             hist_panel = ui.column().classes("w-full p-6 rounded-2xl gap-3 tab-panel")
             with hist_panel:
                 sec4_title_lbl = ui.label("").classes("font-head text-xl font-bold")
