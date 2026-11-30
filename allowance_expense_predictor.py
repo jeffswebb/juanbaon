@@ -1,9 +1,9 @@
 ﻿import csv
-import math
+import json
 import os
 import random
 from nicegui import ui
-from db_history import get_history, save_prediction
+from db_history import get_history, save_prediction, update_actual_spent
 
 try:
     from db_history import delete_prediction as _db_delete_prediction
@@ -35,6 +35,7 @@ def delete_prediction(record_id: int):
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATASET_PATH = os.path.join(BASE_DIR, "allowance_expense_dataset_4000.csv")
+WEIGHTS_CACHE_PATH = os.path.join(BASE_DIR, "model_weights.json")
 
 
 def custom_rule_prediction(
@@ -46,19 +47,19 @@ def custom_rule_prediction(
     prev_spent: float,
 ) -> dict:
     days_safe = max(1, int(days))
-    fixed_daily = max(0.0, float(fare)) + max(0.0, float(school_load))
-    net_total = max(
-        0.0,
-        float(total_budget) * (1.0 - max(0.0, min(80.0, float(savings_pct))) / 100.0),
-    )
+    fare_safe = max(0.0, float(fare))
+    load_safe = max(0.0, float(school_load))
+    fixed_daily = fare_safe + load_safe
+    sav_clamped = max(0.0, min(80.0, float(savings_pct)))
+    net_total = max(0.0, float(total_budget) * (1.0 - sav_clamped / 100.0))
     daily_budget = net_total / days_safe
     discretionary = max(0.0, daily_budget - fixed_daily)
     anchor_prev = max(0.0, float(prev_spent))
     pred = fixed_daily + (0.72 * discretionary + 0.28 * min(anchor_prev, daily_budget * 1.35))
     return {
         "daily_budget": daily_budget,
-        "fare": float(fare),
-        "school_load": float(school_load),
+        "fare": fare_safe,
+        "school_load": load_safe,
         "custom_pred": round(max(0.0, pred), 2),
     }
 
@@ -154,7 +155,30 @@ def train_gradient_descent(train_rows: list[dict], lr: float = 0.015, epochs: in
     return w
 
 
-ML_WEIGHTS = train_gradient_descent(TRAIN_DATA)
+def save_weights_to_cache(weights: list[float], path: str = WEIGHTS_CACHE_PATH):
+    try:
+        with open(path, mode="w", encoding="utf-8") as f:
+            json.dump({"weights": weights, "train_rows": len(TRAIN_DATA)}, f)
+    except OSError:
+        pass
+
+
+def load_or_train_weights(force_retrain: bool = False) -> list[float]:
+    if not force_retrain and os.path.exists(WEIGHTS_CACHE_PATH):
+        try:
+            with open(WEIGHTS_CACHE_PATH, mode="r", encoding="utf-8") as f:
+                payload = json.load(f)
+            cached = payload.get("weights")
+            if isinstance(cached, list) and len(cached) == 6 and all(isinstance(v, (int, float)) for v in cached):
+                return [float(v) for v in cached]
+        except (OSError, ValueError, TypeError):
+            pass
+    weights = train_gradient_descent(TRAIN_DATA)
+    save_weights_to_cache(weights)
+    return weights
+
+
+ML_WEIGHTS = load_or_train_weights(force_retrain=False)
 
 
 def ml_predict_row(row: dict, weights: list[float]) -> float:
@@ -171,13 +195,19 @@ def compute_single_prediction(
     savings_pct: float,
     prev_spent: float,
 ) -> dict:
+    days_safe = max(1, int(days))
+    fare_safe = max(0.0, float(fare))
+    load_safe = max(0.0, float(school_load))
+    sav_clamped = max(0.0, min(80.0, float(savings_pct)))
+    prev_safe = max(0.0, float(prev_spent))
+
     sample = {
         "total_budget": float(total_budget),
-        "days": max(1, int(days)),
-        "fare": float(fare),
-        "school_load": float(school_load),
-        "savings_pct": float(savings_pct),
-        "prev_spent": float(prev_spent),
+        "days": days_safe,
+        "fare": fare_safe,
+        "school_load": load_safe,
+        "savings_pct": sav_clamped,
+        "prev_spent": prev_safe,
     }
     base = custom_rule_prediction(
         sample["total_budget"],
@@ -189,10 +219,33 @@ def compute_single_prediction(
     )
     ml_val = round(ml_predict_row(sample, ML_WEIGHTS), 2)
     hybrid_val = round(0.35 * base["custom_pred"] + 0.65 * ml_val, 2)
+
+    fixed_daily = round(fare_safe + load_safe, 2)
+    est_food = round(max(0.0, hybrid_val - fixed_daily), 2)
+    daily_budget = round(base["daily_budget"], 2)
+    remaining_vs_budget = round(daily_budget - hybrid_val, 2)
+    projected_period_spend = round(hybrid_val * days_safe, 2)
+    target_savings_pesos = round(float(total_budget) * (sav_clamped / 100.0), 2)
+
+    if fixed_daily > daily_budget:
+        alert_level = "high_fixed"
+    elif remaining_vs_budget < 0:
+        alert_level = "over"
+    elif remaining_vs_budget < max(15.0, daily_budget * 0.15):
+        alert_level = "tight"
+    else:
+        alert_level = "safe"
+
     return {
-        "daily_budget": base["daily_budget"],
-        "fare": base["fare"],
-        "school_load": base["school_load"],
+        "daily_budget": daily_budget,
+        "fare": fare_safe,
+        "school_load": load_safe,
+        "fixed_daily": fixed_daily,
+        "est_food": est_food,
+        "remaining_vs_budget": remaining_vs_budget,
+        "projected_period_spend": projected_period_spend,
+        "target_savings_pesos": target_savings_pesos,
+        "alert_level": alert_level,
         "custom_pred": base["custom_pred"],
         "ml_pred": ml_val,
         "hybrid_pred": hybrid_val,
@@ -215,15 +268,14 @@ I18N = {
         "how_s1_d": "Ibinabawas muna ang Target na Ipon (%) sa kabuuang baon, hinahati sa bilang ng araw, at inuuna ang pamasahe at school/data load.",
         "how_s2_t": "2. Pinagsasama ang Rule Engine at Machine Learning",
         "how_s2_d": "Ang Custom Algorithm ay sumusunod sa budget logic, habang ang ML Model (Gradient Descent) ay natututo sa 3,200 training records.",
-        "how_s3_t": "3. Hybrid Prediction at History",
-        "how_s3_d": "Ang Hybrid Core (35% Custom + 65% ML) ang pangunahing rekomendasyon, at bawat prediction ay awtomatikong sine-save sa History tab.",
+        "how_s3_t": "3. Hybrid Prediction, Breakdown at History",
+        "how_s3_d": "Ang Hybrid Core (35% Custom + 65% ML) ang pangunahing rekomendasyon, may overspending alert, at sine-save ang actual spent sa History.",
         "how_close": "Isara",
         "lang_btn": "⇄ English",
         "mode_light": "☀ Light Mode",
         "mode_dark": "☾ Dark Mode",
         "tab_pred": "① Predictor",
-        "tab_sim": "② Presets",
-        "tab_hist": "③ History",
+        "tab_hist": "② History",
         "sec1_title": "Input Parameters & Daily Forecast",
         "sec1_step": "Palitan ang mga numero sa ibaba at i-click ang 'Predict Daily Expense'.",
         "total": "Kabuuang Baon / Budget (₱)",
@@ -233,10 +285,21 @@ I18N = {
         "sav": "Target na Ipon (%)",
         "prev": "Gastos Kahapon (₱)",
         "predict_btn": "▶ Predict Daily Expense",
-        "guide": lambda r: f"Daily Budget: ₱{r['daily_budget']:.2f}   •   Fixed: ₱{r['fare'] + r['school_load']:.2f}",
+        "retrain_btn": "⚡ Retrain Model",
+        "guide": lambda r: f"Daily Budget: ₱{r['daily_budget']:.2f}   •   Fixed: ₱{r['fixed_daily']:.2f}",
         "status_ready": "Handa na para i-test ang daily allowance prediction.",
         "status_done": "Na-update na ang prediction at na-save sa history.",
+        "status_retrained": "Na-retrain ang ML model at na-save sa model_weights.json.",
         "status_err": "Pakilagay ay valid numbers sa lahat ng fields.",
+        "alert_safe": lambda r: f"PASOK SA BAON: May tinatayang ₱{r['remaining_vs_budget']:.2f} buffer pa kada araw (Target ipon: ₱{r['target_savings_pesos']:.2f}).",
+        "alert_tight": lambda r: f"SAKTO / MASIKIP: ₱{r['remaining_vs_budget']:.2f} na lang ang allowance buffer kada araw—iwasan ang biglaang dagdag-gastos.",
+        "alert_over": lambda r: f"BANTA NG OVERSPENDING: Lagpas ng ₱{abs(r['remaining_vs_budget']):.2f} sa daily budget ang forecast—bawasan ang food/discretionary spend.",
+        "alert_high_fixed": lambda r: f"MABIGAT ANG FIXED COST: Mas malaki ang pamasahe + load (₱{r['fixed_daily']:.2f}) kaysa daily budget (₱{r['daily_budget']:.2f})—ibabaan ang target ipon o tipirin ang load.",
+        "bd_title": "Daily Expense Breakdown (Hybrid Estimate)",
+        "bd_fare": lambda r: f"Pamasahe: ₱{r['fare']:.2f}",
+        "bd_load": lambda r: f"Load: ₱{r['school_load']:.2f}",
+        "bd_food": lambda r: f"Est. Food / Extra: ₱{r['est_food']:.2f}",
+        "bd_proj": lambda r: f"Est. Total ({r['daily_budget'] and int(round(r['projected_period_spend'] / max(0.01, r['hybrid_pred']))) or 1}d): ₱{r['projected_period_spend']:.2f}",
         "c1_badge": "◆ RULE ENGINE",
         "c1_title": "Custom Algorithm",
         "c1_sub": "Budget, ipon, at kahapon logic",
@@ -246,17 +309,15 @@ I18N = {
         "c3_badge": "★ HYBRID CORE",
         "c3_title": "Hybrid Prediction",
         "c3_sub": "35% Custom + 65% ML blend",
-        "sec3_title": "Quick Demo Presets",
-        "sec3_note": "Pindutin ang preset para awtomatikong malagyan ng sample values ang Predictor at makita agad ang resulta.",
-        "p1_btn": "▸ Preset A",
-        "p2_btn": "▸ Preset B",
-        "p3_btn": "▸ Preset C",
-        "p1_desc": "Tipid School Day: ₱800 baon / 5 araw • ₱20 pamasahe • ₱15 load • 20% ipon • ₱85 kahapon",
-        "p2_desc": "Sakto Baon: ₱1,000 baon / 5 araw • ₱40 pamasahe • ₱25 load • 15% ipon • ₱110 kahapon",
-        "p3_desc": "Mabigat na Pamasahe/Load: ₱1,200 baon / 4 araw • ₱70 pamasahe • ₱50 load • 10% ipon • ₱160 kahapon",
-        "sec4_title": "Prediction History",
-        "sec4_note": "Mga naka-save na prediction mula sa history database.",
+        "sec4_title": "Prediction History & Actual Spent Tracker",
+        "sec4_note": "I-log ang Actual Spent pagkatapos ng araw upang makita ang prediction error (MAE).",
         "refresh_hist_btn": "↻ Refresh History",
+        "mae_empty": "MAE (Mean Abs. Error): Wala pang na-log na Actual Spent.",
+        "mae_val": lambda mae, cnt: f"MAE (Mean Abs. Error): ₱{mae:.2f}  ({cnt} logged record/s)",
+        "actual_modal_title": "I-log ang Actual Spent",
+        "actual_modal_label": "Actual Spent sa Araw na Ito (₱)",
+        "actual_save_btn": "I-save Actual Spent",
+        "actual_cancel_btn": "Kanselahin",
     },
     "en": {
         "brand": "JuanBaon",
@@ -270,15 +331,14 @@ I18N = {
         "how_s1_d": "Subtracts Target Savings (%) from total budget, divides across days, and prioritizes daily fare and school/data load.",
         "how_s2_t": "2. Combines Rule Engine & Machine Learning",
         "how_s2_d": "The Custom Algorithm enforces budget rules while the ML Model (Gradient Descent) learns patterns from 3,200 training records.",
-        "how_s3_t": "3. Hybrid Forecast & History",
-        "how_s3_d": "The Hybrid Core (35% Custom + 65% ML) gives the main daily spending estimate and automatically saves every run to History.",
+        "how_s3_t": "3. Hybrid Forecast, Breakdown & History",
+        "how_s3_d": "The Hybrid Core (35% Custom + 65% ML) gives the main daily estimate, shows spending alerts, and tracks actual spend error in History.",
         "how_close": "Close",
         "lang_btn": "⇄ Tagalog",
         "mode_light": "☀ Light Mode",
         "mode_dark": "☾ Dark Mode",
         "tab_pred": "① Predictor",
-        "tab_sim": "② Presets",
-        "tab_hist": "③ History",
+        "tab_hist": "② History",
         "sec1_title": "Input Parameters & Daily Forecast",
         "sec1_step": "Adjust the values below and click 'Predict Daily Expense'.",
         "total": "Total Budget / Allowance (₱)",
@@ -288,10 +348,21 @@ I18N = {
         "sav": "Target Savings (%)",
         "prev": "Previous Day Spent (₱)",
         "predict_btn": "▶ Predict Daily Expense",
-        "guide": lambda r: f"Daily Budget: ₱{r['daily_budget']:.2f}   •   Fixed: ₱{r['fare'] + r['school_load']:.2f}",
+        "retrain_btn": "⚡ Retrain Model",
+        "guide": lambda r: f"Daily Budget: ₱{r['daily_budget']:.2f}   •   Fixed: ₱{r['fixed_daily']:.2f}",
         "status_ready": "Ready to test daily allowance prediction.",
         "status_done": "Prediction updated and saved to history.",
+        "status_retrained": "ML model retrained and cached to model_weights.json.",
         "status_err": "Please enter valid numbers in all fields.",
+        "alert_safe": lambda r: f"ON TRACK: Estimated ₱{r['remaining_vs_budget']:.2f} daily buffer remaining (Target savings: ₱{r['target_savings_pesos']:.2f}).",
+        "alert_tight": lambda r: f"TIGHT BUFFER: Only ₱{r['remaining_vs_budget']:.2f} daily buffer left—watch out for extra expenses.",
+        "alert_over": lambda r: f"OVERSPENDING ALERT: Forecast exceeds daily budget by ₱{abs(r['remaining_vs_budget']):.2f}—trim discretionary spend.",
+        "alert_high_fixed": lambda r: f"HIGH FIXED COSTS: Fare + load (₱{r['fixed_daily']:.2f}) exceeds daily budget (₱{r['daily_budget']:.2f})—lower savings target or reduce load.",
+        "bd_title": "Daily Expense Breakdown (Hybrid Estimate)",
+        "bd_fare": lambda r: f"Fare: ₱{r['fare']:.2f}",
+        "bd_load": lambda r: f"Load: ₱{r['school_load']:.2f}",
+        "bd_food": lambda r: f"Est. Food / Extra: ₱{r['est_food']:.2f}",
+        "bd_proj": lambda r: f"Est. Period Total: ₱{r['projected_period_spend']:.2f}",
         "c1_badge": "◆ RULE ENGINE",
         "c1_title": "Custom Algorithm",
         "c1_sub": "Budget, savings, and prior spend logic",
@@ -301,17 +372,15 @@ I18N = {
         "c3_badge": "★ HYBRID CORE",
         "c3_title": "Hybrid Prediction",
         "c3_sub": "35% Custom + 65% ML blend",
-        "sec3_title": "Quick Demo Presets",
-        "sec3_note": "Click a preset to load realistic sample values into the Predictor and compute right away.",
-        "p1_btn": "▸ Preset A",
-        "p2_btn": "▸ Preset B",
-        "p3_btn": "▸ Preset C",
-        "p1_desc": "Frugal School Day: ₱800 budget / 5 days • ₱20 fare • ₱15 load • 20% savings • ₱85 prev day",
-        "p2_desc": "Balanced Allowance: ₱1,000 budget / 5 days • ₱40 fare • ₱25 load • 15% savings • ₱110 prev day",
-        "p3_desc": "Heavy Fare/Load Day: ₱1,200 budget / 4 days • ₱70 fare • ₱50 load • 10% savings • ₱160 prev day",
-        "sec4_title": "Prediction History",
-        "sec4_note": "Saved predictions from history database.",
+        "sec4_title": "Prediction History & Actual Spent Tracker",
+        "sec4_note": "Log Actual Spent after your day to evaluate prediction accuracy (MAE).",
         "refresh_hist_btn": "↻ Refresh History",
+        "mae_empty": "MAE (Mean Abs. Error): No Actual Spent logged yet.",
+        "mae_val": lambda mae, cnt: f"MAE (Mean Abs. Error): ₱{mae:.2f}  ({cnt} logged record/s)",
+        "actual_modal_title": "Log Actual Spent",
+        "actual_modal_label": "Actual Spent for This Day (₱)",
+        "actual_save_btn": "Save Actual Spent",
+        "actual_cancel_btn": "Cancel",
     },
 }
 
@@ -325,6 +394,8 @@ def _get_palette():
             "hyb_border": "#22D3EE", "badge_bg": "#2E1C75", "nav_bg": "#26185C",
             "active_bg": "#7C3AED", "cta_bg": "#F59E0B", "cta_fg": "#0F172A",
             "text_main": "#F8FAFC", "text_sub": "#C4B5FD", "accent": "#22D3EE", "gold": "#FBBF24",
+            "ok_bg": "#064E3B", "ok_fg": "#6EE7B7", "warn_bg": "#78350F", "warn_fg": "#FDE68A",
+            "bad_bg": "#7F1D1D", "bad_fg": "#FCA5A5",
         }
     return {
         "page_bg": "#F3E8FF", "hero_bg": "#E9D5FF", "hero_border": "#7C3AED",
@@ -333,6 +404,8 @@ def _get_palette():
         "hyb_border": "#0891B2", "badge_bg": "#E9D5FF", "nav_bg": "#DDD6FE",
         "active_bg": "#6D28D9", "cta_bg": "#D97706", "cta_fg": "#FFFFFF",
         "text_main": "#1E1B4B", "text_sub": "#4C1D95", "accent": "#0E7490", "gold": "#B45309",
+        "ok_bg": "#D1FAE5", "ok_fg": "#065F46", "warn_bg": "#FEF3C7", "warn_fg": "#92400E",
+        "bad_bg": "#FEE2E2", "bad_fg": "#991B1B",
     }
 
 
@@ -396,6 +469,7 @@ def index_page():
     """)
 
     dark_view = ui.dark_mode(STATE["dark"])
+    actual_target = {"id": None, "current_val": ""}
 
     def tr():
         return I18N[STATE["lang"]]
@@ -403,7 +477,7 @@ def index_page():
     def pal():
         return _get_palette()
 
-    # HOW IT WORKS MODAL DIALOG (TOP-RIGHT BUTTON TRIGGER)
+    # HOW IT WORKS MODAL DIALOG
     how_dialog = ui.dialog()
     with how_dialog:
         how_card = ui.column().classes("w-full max-w-[540px] p-6 rounded-2xl gap-4")
@@ -430,17 +504,27 @@ def index_page():
             with ui.row().classes("w-full justify-end"):
                 how_close_btn = ui.button("", on_click=how_dialog.close).classes("ui-btn font-head font-bold px-4 py-1")
 
+    # LOG ACTUAL SPENT MODAL DIALOG
+    actual_dialog = ui.dialog()
+    with actual_dialog:
+        actual_card = ui.column().classes("w-full max-w-[400px] p-5 rounded-2xl gap-3")
+        with actual_card:
+            actual_title_lbl = ui.label("").classes("font-head text-lg font-bold")
+            actual_input = ui.input(value="").props("outlined dense").classes("w-full font-mono-num")
+            with ui.row().classes("w-full justify-end gap-2"):
+                actual_cancel_btn = ui.button("", on_click=actual_dialog.close).classes("ui-btn font-head font-bold px-3 py-1")
+                actual_save_btn = ui.button("", on_click=lambda: submit_actual_spent()).classes("ui-btn font-head font-bold px-4 py-1")
+
     shell = ui.row().classes("w-full max-w-[1060px] mx-auto items-start gap-4 flex-wrap md:flex-nowrap")
 
     with shell:
-        # LEFT SIDEBAR TABS & CONTROLS
+        # LEFT SIDEBAR TABS & CONTROLS (PRESETS REMOVED)
         side_box = ui.column().classes("w-full md:w-[235px] shrink-0 p-5 rounded-2xl gap-3")
         with side_box:
             brand_lbl = ui.label("").classes("font-mono-num text-base font-bold tracking-wider")
             nav_tag_lbl = ui.label("").classes("font-mono-num text-[11px] font-bold tracking-widest")
 
             tab_pred_btn = ui.button("", on_click=lambda: set_tab("predictor")).classes("ui-btn font-head text-sm font-bold w-full justify-start px-4 py-2")
-            tab_sim_btn = ui.button("", on_click=lambda: set_tab("presets")).classes("ui-btn font-head text-sm font-bold w-full justify-start px-4 py-2")
             tab_hist_btn = ui.button("", on_click=lambda: set_tab("history")).classes("ui-btn font-head text-sm font-bold w-full justify-start px-4 py-2")
 
             ui.separator().classes("my-1 opacity-30")
@@ -478,8 +562,23 @@ def index_page():
 
                 strip_box = ui.row().classes("w-full p-3 rounded-xl items-center justify-between gap-3 flex-wrap")
                 with strip_box:
-                    predict_btn = ui.button("", on_click=lambda: on_predict()).classes("ui-btn font-head font-bold px-4 py-2")
+                    with ui.row().classes("items-center gap-2 flex-wrap"):
+                        predict_btn = ui.button("", on_click=lambda: on_predict()).classes("ui-btn font-head font-bold px-4 py-2")
+                        retrain_btn = ui.button("", on_click=lambda: on_retrain_model()).classes("ui-btn font-head text-xs font-bold px-3 py-2")
                     guide_lbl = ui.label("").classes("font-mono-num text-sm font-bold")
+
+                alert_box = ui.row().classes("w-full p-3 rounded-xl items-center gap-2")
+                with alert_box:
+                    alert_lbl = ui.label("").classes("text-xs font-bold")
+
+                breakdown_box = ui.column().classes("w-full p-3 rounded-xl gap-2")
+                with breakdown_box:
+                    bd_title_lbl = ui.label("").classes("font-head text-xs font-bold uppercase tracking-wider")
+                    with ui.row().classes("w-full items-center justify-between gap-2 flex-wrap font-mono-num text-xs font-bold"):
+                        bd_fare_lbl = ui.label("")
+                        bd_load_lbl = ui.label("")
+                        bd_food_lbl = ui.label("")
+                        bd_proj_lbl = ui.label("")
 
                 with ui.grid(columns=3).classes("w-full gap-4"):
                     c1_card = ui.column().classes("p-4 rounded-2xl gap-2 showcase-card")
@@ -503,33 +602,44 @@ def index_page():
                         c3_sub_lbl = ui.label("").classes("text-xs")
                         hybrid_val_lbl = ui.label(f"₱{PRED_HOLDER['data']['hybrid_pred']:.2f}").classes("font-mono-num text-3xl font-bold")
 
-            # TAB 2: PRESETS
-            sim_panel = ui.column().classes("w-full p-6 rounded-2xl gap-3 tab-panel")
-            with sim_panel:
-                sec3_title_lbl = ui.label("").classes("font-head text-xl font-bold")
-                sec3_note_lbl = ui.label("").classes("text-sm")
-
-                p_row_1 = ui.row().classes("w-full p-3 rounded-xl items-center gap-3 flex-wrap")
-                with p_row_1:
-                    p1_btn = ui.button("", on_click=lambda: apply_preset(800.0, 5, 20.0, 15.0, 20.0, 85.0)).classes("ui-btn font-head font-bold")
-                    p1_desc_lbl = ui.label("").classes("text-xs")
-
-                p_row_2 = ui.row().classes("w-full p-3 rounded-xl items-center gap-3 flex-wrap")
-                with p_row_2:
-                    p2_btn = ui.button("", on_click=lambda: apply_preset(1000.0, 5, 40.0, 25.0, 15.0, 110.0)).classes("ui-btn font-head font-bold")
-                    p2_desc_lbl = ui.label("").classes("text-xs")
-
-                p_row_3 = ui.row().classes("w-full p-3 rounded-xl items-center gap-3 flex-wrap")
-                with p_row_3:
-                    p3_btn = ui.button("", on_click=lambda: apply_preset(1200.0, 4, 70.0, 50.0, 10.0, 160.0)).classes("ui-btn font-head font-bold")
-                    p3_desc_lbl = ui.label("").classes("text-xs")
-
-            # TAB 3: HISTORY
+            # TAB 2: HISTORY & ACTUAL SPENT TRACKER
             hist_panel = ui.column().classes("w-full p-6 rounded-2xl gap-3 tab-panel")
             with hist_panel:
                 sec4_title_lbl = ui.label("").classes("font-head text-xl font-bold")
                 sec4_note_lbl = ui.label("").classes("text-sm")
-                refresh_hist_btn = ui.button("", on_click=lambda: refresh_history_ui()).classes("ui-btn font-head font-bold")
+
+                mae_box = ui.row().classes("w-full p-3 rounded-xl items-center justify-between gap-2 flex-wrap")
+                with mae_box:
+                    mae_lbl = ui.label("").classes("font-mono-num text-xs font-bold")
+                    refresh_hist_btn = ui.button("", on_click=lambda: refresh_history_ui()).classes("ui-btn font-head text-xs font-bold px-3 py-1")
+
+                def open_actual_dialog(row_data: dict):
+                    if not isinstance(row_data, dict) or row_data.get("id") is None:
+                        return
+                    actual_target["id"] = int(row_data["id"])
+                    cur_val = row_data.get("actual_spent")
+                    actual_input.value = "" if cur_val in (None, "", "None") else str(cur_val)
+                    actual_dialog.open()
+
+                def submit_actual_spent():
+                    rec_id = actual_target.get("id")
+                    if rec_id is None:
+                        return
+                    try:
+                        val = float(actual_input.value)
+                        if val < 0:
+                            raise ValueError("Negative value")
+                    except (ValueError, TypeError):
+                        ui.notify(tr()["status_err"], type="negative")
+                        return
+
+                    try:
+                        update_actual_spent(rec_id, val)
+                        actual_dialog.close()
+                        ui.notify(f"Saved actual spent ₱{val:.2f} for #{rec_id}", type="positive")
+                        refresh_history_ui()
+                    except Exception as e:
+                        ui.notify(f"Actual spent save error: {e}", type="negative")
 
                 def handle_delete_row(row_data: dict):
                     if not isinstance(row_data, dict):
@@ -548,9 +658,9 @@ def index_page():
                     {"name": "id", "label": "ID", "field": "id", "align": "left"},
                     {"name": "total_budget", "label": "Budget (₱)", "field": "total_budget", "align": "right"},
                     {"name": "days", "label": "Days", "field": "days", "align": "right"},
-                    {"name": "custom_pred", "label": "Custom (₱)", "field": "custom_pred", "align": "right"},
-                    {"name": "ml_pred", "label": "ML (₱)", "field": "ml_pred", "align": "right"},
                     {"name": "hybrid_pred", "label": "Hybrid (₱)", "field": "hybrid_pred", "align": "right"},
+                    {"name": "actual_spent", "label": "Actual (₱)", "field": "actual_spent_disp", "align": "right"},
+                    {"name": "abs_err", "label": "Error (₱)", "field": "abs_err_disp", "align": "right"},
                     {"name": "created_at", "label": "Saved At", "field": "created_at", "align": "left"},
                     {"name": "actions", "label": "Action", "field": "actions", "align": "center"},
                 ]
@@ -562,6 +672,14 @@ def index_page():
                         <q-btn
                             flat
                             dense
+                            color="cyan"
+                            icon="edit"
+                            label="Actual"
+                            @click="$parent.$emit('log_actual', props.row)"
+                        />
+                        <q-btn
+                            flat
+                            dense
                             color="negative"
                             icon="delete"
                             label="Delete"
@@ -570,29 +688,56 @@ def index_page():
                     </q-td>
                     """,
                 )
+                history_table.on("log_actual", lambda e: open_actual_dialog(e.args))
                 history_table.on("delete_row", lambda e: handle_delete_row(e.args))
 
     def refresh_history_ui():
+        d = tr()
         try:
             rows = get_history(limit=50)
             formatted_rows = []
+            abs_errors = []
             for r in rows:
                 item = dict(r)
                 if "created_at" in item and item["created_at"] is not None:
                     item["created_at"] = str(item["created_at"])
+
+                act_raw = item.get("actual_spent")
+                hyb_raw = item.get("hybrid_pred")
+                if act_raw is not None and str(act_raw) != "":
+                    act_f = float(act_raw)
+                    item["actual_spent_disp"] = f"₱{act_f:.2f}"
+                    if hyb_raw is not None:
+                        err_f = abs(float(hyb_raw) - act_f)
+                        abs_errors.append(err_f)
+                        item["abs_err_disp"] = f"₱{err_f:.2f}"
+                    else:
+                        item["abs_err_disp"] = "-"
+                else:
+                    item["actual_spent_disp"] = "-"
+                    item["abs_err_disp"] = "-"
+
                 formatted_rows.append(item)
+
             history_table.rows = formatted_rows
             history_table.update()
+
+            if abs_errors:
+                mae_val = sum(abs_errors) / len(abs_errors)
+                mae_lbl.text = d["mae_val"](mae_val, len(abs_errors))
+            else:
+                mae_lbl.text = d["mae_empty"]
         except Exception as e:
             ui.notify(f"History load error: {e}", type="negative")
 
     def trigger_tab_anim(active_panel):
-        for panel in (pred_panel, sim_panel, hist_panel):
+        for panel in (pred_panel, hist_panel):
             panel.visible = panel is active_panel
         active_panel.classes(remove="tab-panel")
         ui.timer(0.01, lambda: active_panel.classes(add="tab-panel"), once=True)
 
     def apply_ui(status_msg: str | None = None, animate_tab: bool = False):
+        global ML_WEIGHTS
         d = tr()
         p = pal()
         r_now = PRED_HOLDER["data"]
@@ -601,7 +746,6 @@ def index_page():
 
         panel_map = {
             "predictor": pred_panel,
-            "presets": sim_panel,
             "history": hist_panel,
         }
         target_panel = panel_map.get(STATE["tab"], pred_panel)
@@ -613,9 +757,41 @@ def index_page():
 
         side_box.style(f"background-color: {p['hero_bg']}; border: 1.5px solid {p['hero_border']};")
         hero_box.style(f"background-color: {p['hero_bg']}; border: 1.5px solid {p['hero_border']};")
-        for pnl in (pred_panel, sim_panel, hist_panel):
+        for pnl in (pred_panel, hist_panel):
             pnl.style(f"background-color: {p['card_bg']}; border: 1px solid {p['card_border']};")
         strip_box.style(f"background-color: {p['strip_bg']}; border: 1px solid {p['sub_border']};")
+        breakdown_box.style(f"background-color: {p['sub_bg']}; border: 1px solid {p['sub_border']};")
+        mae_box.style(f"background-color: {p['sub_bg']}; border: 1px solid {p['sub_border']};")
+        mae_lbl.style(f"color: {p['accent']};")
+
+        alert_level = r_now.get("alert_level", "safe")
+        if alert_level == "high_fixed":
+            alert_box.style(f"background-color: {p['bad_bg']}; border: 1px solid {p['bad_fg']};")
+            alert_lbl.style(f"color: {p['bad_fg']};")
+            alert_lbl.text = d["alert_high_fixed"](r_now)
+        elif alert_level == "over":
+            alert_box.style(f"background-color: {p['bad_bg']}; border: 1px solid {p['bad_fg']};")
+            alert_lbl.style(f"color: {p['bad_fg']};")
+            alert_lbl.text = d["alert_over"](r_now)
+        elif alert_level == "tight":
+            alert_box.style(f"background-color: {p['warn_bg']}; border: 1px solid {p['warn_fg']};")
+            alert_lbl.style(f"color: {p['warn_fg']};")
+            alert_lbl.text = d["alert_tight"](r_now)
+        else:
+            alert_box.style(f"background-color: {p['ok_bg']}; border: 1px solid {p['ok_fg']};")
+            alert_lbl.style(f"color: {p['ok_fg']};")
+            alert_lbl.text = d["alert_safe"](r_now)
+
+        bd_title_lbl.text = d["bd_title"]
+        bd_title_lbl.style(f"color: {p['text_sub']};")
+        bd_fare_lbl.text = d["bd_fare"](r_now)
+        bd_fare_lbl.style(f"color: {p['text_main']};")
+        bd_load_lbl.text = d["bd_load"](r_now)
+        bd_load_lbl.style(f"color: {p['text_main']};")
+        bd_food_lbl.text = d["bd_food"](r_now)
+        bd_food_lbl.style(f"color: {p['accent']};")
+        bd_proj_lbl.text = d["bd_proj"](r_now)
+        bd_proj_lbl.style(f"color: {p['gold']};")
 
         how_card.style(f"background-color: {p['card_bg']}; border: 1.5px solid {p['hero_border']}; color: {p['text_main']};")
         for hbox in (how_box_1, how_box_2, how_box_3):
@@ -637,12 +813,18 @@ def index_page():
         how_close_btn.text = d["how_close"]
         how_close_btn.style(f"background-color: {p['active_bg']} !important; color: #FFFFFF !important;")
 
+        actual_card.style(f"background-color: {p['card_bg']}; border: 1.5px solid {p['hero_border']}; color: {p['text_main']};")
+        actual_title_lbl.text = d["actual_modal_title"]
+        actual_title_lbl.style(f"color: {p['text_main']};")
+        actual_input.props(f'label="{d["actual_modal_label"]}"')
+        actual_save_btn.text = d["actual_save_btn"]
+        actual_save_btn.style(f"background-color: {p['active_bg']} !important; color: #FFFFFF !important;")
+        actual_cancel_btn.text = d["actual_cancel_btn"]
+        actual_cancel_btn.style(f"background-color: {p['nav_bg']} !important; color: {p['text_main']} !important;")
+
         c1_card.style(f"background-color: {p['sub_bg']}; border: 1px solid {p['sub_border']};")
         c2_card.style(f"background-color: {p['sub_bg']}; border: 1px solid {p['sub_border']};")
         c3_card.style(f"background-color: {p['hyb_bg']}; border: 1.5px solid {p['hyb_border']};")
-
-        for prow in (p_row_1, p_row_2, p_row_3):
-            prow.style(f"background-color: {p['sub_bg']}; border: 1px solid {p['sub_border']};")
 
         brand_lbl.text = d["brand"]
         brand_lbl.style(f"color: {p['gold']};")
@@ -650,12 +832,10 @@ def index_page():
         nav_tag_lbl.style(f"color: {p['text_sub']};")
 
         tab_pred_btn.text = d["tab_pred"]
-        tab_sim_btn.text = d["tab_sim"]
         tab_hist_btn.text = d["tab_hist"]
 
         for btn_c, key_c in (
             (tab_pred_btn, "predictor"),
-            (tab_sim_btn, "presets"),
             (tab_hist_btn, "history"),
         ):
             is_act = STATE["tab"] == key_c
@@ -699,6 +879,9 @@ def index_page():
         predict_btn.text = d["predict_btn"]
         predict_btn.style(f"background-color: {p['cta_bg']} !important; color: {p['cta_fg']} !important;")
 
+        retrain_btn.text = d["retrain_btn"]
+        retrain_btn.style(f"background-color: {p['nav_bg']} !important; color: {p['accent']} !important; border: 1px solid {p['accent']};")
+
         guide_lbl.text = d["guide"](r_now)
         guide_lbl.style(f"color: {p['accent']};")
 
@@ -727,23 +910,6 @@ def index_page():
         hybrid_val_lbl.text = f"₱{r_now['hybrid_pred']:.2f}"
         hybrid_val_lbl.style(f"color: {p['accent']};")
 
-        sec3_title_lbl.text = d["sec3_title"]
-        sec3_title_lbl.style(f"color: {p['text_main']};")
-        sec3_note_lbl.text = d["sec3_note"]
-        sec3_note_lbl.style(f"color: {p['text_sub']};")
-
-        p1_btn.text = d["p1_btn"]
-        p2_btn.text = d["p2_btn"]
-        p3_btn.text = d["p3_btn"]
-        for p_btn in (p1_btn, p2_btn, p3_btn):
-            p_btn.style(f"background-color: {p['active_bg']} !important; color: #FFFFFF !important;")
-
-        p1_desc_lbl.text = d["p1_desc"]
-        p2_desc_lbl.text = d["p2_desc"]
-        p3_desc_lbl.text = d["p3_desc"]
-        for desc_lbl in (p1_desc_lbl, p2_desc_lbl, p3_desc_lbl):
-            desc_lbl.style(f"color: {p['text_main']};")
-
         sec4_title_lbl.text = d["sec4_title"]
         sec4_title_lbl.style(f"color: {p['text_main']};")
         sec4_note_lbl.text = d["sec4_note"]
@@ -759,11 +925,18 @@ def index_page():
 
     def toggle_lang():
         STATE["lang"] = "en" if STATE["lang"] == "tl" else "tl"
+        refresh_history_ui()
         apply_ui()
 
     def toggle_mode():
         STATE["dark"] = not STATE["dark"]
         apply_ui()
+
+    def on_retrain_model():
+        global ML_WEIGHTS
+        ML_WEIGHTS = load_or_train_weights(force_retrain=True)
+        on_predict()
+        apply_ui(status_msg=tr()["status_retrained"])
 
     def on_predict():
         d = tr()
@@ -797,17 +970,6 @@ def index_page():
             ui.notify(f"History save warning: {e}", type="warning")
 
         apply_ui(status_msg=d["status_done"])
-
-    def apply_preset(tot, days, fare, load, sav, prev):
-        total_in.value = str(tot)
-        days_in.value = str(days)
-        fare_in.value = str(fare)
-        load_in.value = str(load)
-        sav_in.value = str(sav)
-        prev_in.value = str(prev)
-        STATE["tab"] = "predictor"
-        on_predict()
-        trigger_tab_anim(pred_panel)
 
     apply_ui()
     refresh_history_ui()

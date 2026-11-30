@@ -14,6 +14,12 @@ DB_CONFIG = {
 
 SQLITE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "juanbaon_history.db")
 
+SAMPLE_ROWS = [
+    (1000.0, 5, 40.0, 25.0, 15.0, 110.0, 138.50, 146.20, 143.51, 140.00, "2026-11-30 08:15:00"),
+    (800.0, 5, 20.0, 15.0, 20.0, 85.0, 96.40, 102.80, 100.56, 98.00, "2026-11-30 09:00:00"),
+    (1200.0, 4, 70.0, 50.0, 10.0, 160.0, 224.10, 231.50, 228.91, None, "2026-11-30 10:30:00"),
+]
+
 
 def _sqlite_conn():
     conn = sqlite3.connect(SQLITE_PATH)
@@ -31,9 +37,22 @@ def _sqlite_conn():
             custom_pred REAL,
             ml_pred REAL,
             hybrid_pred REAL,
+            actual_spent REAL,
             created_at TEXT DEFAULT CURRENT_TIMESTAMP
         )
     """)
+    cols = [c[1] for c in cur.execute("PRAGMA table_info(prediction_history)").fetchall()]
+    if "actual_spent" not in cols:
+        cur.execute("ALTER TABLE prediction_history ADD COLUMN actual_spent REAL")
+
+    existing = cur.execute("SELECT COUNT(*) AS cnt FROM prediction_history").fetchone()["cnt"]
+    if existing == 0:
+        cur.executemany("""
+            INSERT INTO prediction_history (
+                total_budget, days, fare, school_load, savings_pct, prev_spent,
+                custom_pred, ml_pred, hybrid_pred, actual_spent, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, SAMPLE_ROWS)
     conn.commit()
     return conn
 
@@ -74,9 +93,13 @@ def init_db():
             custom_pred DOUBLE,
             ml_pred DOUBLE,
             hybrid_pred DOUBLE,
+            actual_spent DOUBLE NULL,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
+    cur.execute("SHOW COLUMNS FROM prediction_history LIKE 'actual_spent'")
+    if cur.fetchone() is None:
+        cur.execute("ALTER TABLE prediction_history ADD COLUMN actual_spent DOUBLE NULL")
     conn.commit()
     cur.close()
     conn.close()
@@ -122,6 +145,27 @@ def save_prediction(payload: dict):
             conn.close()
 
 
+def update_actual_spent(record_id: int, actual_spent: float):
+    rec_id = int(record_id)
+    val = float(actual_spent)
+    try:
+        init_db()
+        conn = _try_mysql_conn(include_db=True)
+        cur = conn.cursor()
+        cur.execute("UPDATE prediction_history SET actual_spent = %s WHERE id = %s", (val, rec_id))
+        conn.commit()
+        cur.close()
+        conn.close()
+    except Error:
+        conn = _sqlite_conn()
+        try:
+            cur = conn.cursor()
+            cur.execute("UPDATE prediction_history SET actual_spent = ? WHERE id = ?", (val, rec_id))
+            conn.commit()
+        finally:
+            conn.close()
+
+
 def get_history(limit: int = 25):
     try:
         init_db()
@@ -129,7 +173,7 @@ def get_history(limit: int = 25):
         cur = conn.cursor(dictionary=True)
         cur.execute("""
             SELECT id, total_budget, days, fare, school_load, savings_pct,
-                   prev_spent, custom_pred, ml_pred, hybrid_pred, created_at
+                   prev_spent, custom_pred, ml_pred, hybrid_pred, actual_spent, created_at
             FROM prediction_history
             ORDER BY id DESC
             LIMIT %s
@@ -144,7 +188,7 @@ def get_history(limit: int = 25):
             cur = conn.cursor()
             cur.execute("""
                 SELECT id, total_budget, days, fare, school_load, savings_pct,
-                       prev_spent, custom_pred, ml_pred, hybrid_pred, created_at
+                       prev_spent, custom_pred, ml_pred, hybrid_pred, actual_spent, created_at
                 FROM prediction_history
                 ORDER BY id DESC
                 LIMIT ?
