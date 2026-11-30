@@ -35,7 +35,7 @@ def delete_prediction(record_id: int):
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATASET_PATH = os.path.join(BASE_DIR, "allowance_expense_dataset_4000.csv")
-WEIGHTS_CACHE_PATH = os.path.join(BASE_DIR, "model_weights.json")
+WEIGHTS_CACHE_PATH = os.path.join(BASE_DIR, "model_weights_nosavings.json")
 
 
 def custom_rule_prediction(
@@ -43,19 +43,15 @@ def custom_rule_prediction(
     days: int,
     fare: float,
     school_load: float,
-    savings_pct: float,
-    prev_spent: float,
 ) -> dict:
     days_safe = max(1, int(days))
     fare_safe = max(0.0, float(fare))
     load_safe = max(0.0, float(school_load))
     fixed_daily = fare_safe + load_safe
-    sav_clamped = max(0.0, min(80.0, float(savings_pct)))
-    net_total = max(0.0, float(total_budget) * (1.0 - sav_clamped / 100.0))
-    daily_budget = net_total / days_safe
+    daily_budget = max(0.0, float(total_budget)) / days_safe
     discretionary = max(0.0, daily_budget - fixed_daily)
-    anchor_prev = max(0.0, float(prev_spent))
-    pred = fixed_daily + (0.72 * discretionary + 0.28 * min(anchor_prev, daily_budget * 1.35))
+    # Keeps a slight buffer on discretionary spend so allowance lasts through all school days
+    pred = fixed_daily + (0.90 * discretionary)
     return {
         "daily_budget": daily_budget,
         "fare": fare_safe,
@@ -76,8 +72,6 @@ def generate_or_load_dataset(path: str, n_rows: int = 4000) -> list[dict]:
                         "days": int(float(r["days"])),
                         "fare": float(r["fare"]),
                         "school_load": float(r["school_load"]),
-                        "savings_pct": float(r["savings_pct"]),
-                        "prev_spent": float(r["prev_spent"]),
                         "actual_spent": float(r["actual_spent"]),
                     })
                 except (KeyError, ValueError):
@@ -92,24 +86,20 @@ def generate_or_load_dataset(path: str, n_rows: int = 4000) -> list[dict]:
         days = rng.randint(2, 7)
         fare = round(rng.uniform(10.0, 120.0), 2)
         school_load = round(rng.uniform(0.0, 80.0), 2)
-        savings_pct = round(rng.uniform(0.0, 35.0), 1)
-        prev_spent = round(rng.uniform(40.0, 450.0), 2)
 
-        rule_info = custom_rule_prediction(total_budget, days, fare, school_load, savings_pct, prev_spent)
-        noise = rng.gauss(0.0, 12.0)
-        actual_spent = round(max(15.0, rule_info["custom_pred"] * 0.92 + prev_spent * 0.08 + noise), 2)
+        rule_info = custom_rule_prediction(total_budget, days, fare, school_load)
+        noise = rng.gauss(0.0, 8.0)
+        actual_spent = round(max(15.0, rule_info["custom_pred"] * 0.96 + noise), 2)
 
         rows.append({
             "total_budget": total_budget,
             "days": days,
             "fare": fare,
             "school_load": school_load,
-            "savings_pct": savings_pct,
-            "prev_spent": prev_spent,
             "actual_spent": actual_spent,
         })
 
-    fieldnames = ["total_budget", "days", "fare", "school_load", "savings_pct", "prev_spent", "actual_spent"]
+    fieldnames = ["total_budget", "days", "fare", "school_load", "actual_spent"]
     with open(path, mode="w", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
@@ -126,20 +116,17 @@ TEST_DATA = DATASET[SPLIT_IDX:]
 def extract_features(row: dict) -> list[float]:
     days_safe = max(1.0, float(row["days"]))
     daily_budget = float(row["total_budget"]) / days_safe
-    sav_ratio = float(row["savings_pct"]) / 100.0
     return [
         1.0,
         daily_budget / 100.0,
         float(row["fare"]) / 50.0,
         float(row["school_load"]) / 50.0,
-        sav_ratio,
-        float(row["prev_spent"]) / 100.0,
     ]
 
 
 def train_gradient_descent(train_rows: list[dict], lr: float = 0.015, epochs: int = 250) -> list[float]:
     if not train_rows:
-        return [120.0, 40.0, 20.0, 15.0, -30.0, 10.0]
+        return [10.0, 85.0, 15.0, 12.0]
     w = [0.0] * len(extract_features(train_rows[0]))
     n = float(len(train_rows))
     for _ in range(epochs):
@@ -169,7 +156,7 @@ def load_or_train_weights(force_retrain: bool = False) -> list[float]:
             with open(WEIGHTS_CACHE_PATH, mode="r", encoding="utf-8") as f:
                 payload = json.load(f)
             cached = payload.get("weights")
-            if isinstance(cached, list) and len(cached) == 6 and all(isinstance(v, (int, float)) for v in cached):
+            if isinstance(cached, list) and len(cached) == 4 and all(isinstance(v, (int, float)) for v in cached):
                 return [float(v) for v in cached]
         except (OSError, ValueError, TypeError):
             pass
@@ -192,51 +179,44 @@ def compute_single_prediction(
     days: int,
     fare: float,
     school_load: float,
-    savings_pct: float,
-    prev_spent: float,
 ) -> dict:
     days_safe = max(1, int(days))
     fare_safe = max(0.0, float(fare))
     load_safe = max(0.0, float(school_load))
-    sav_clamped = max(0.0, min(80.0, float(savings_pct)))
-    prev_safe = max(0.0, float(prev_spent))
 
     sample = {
         "total_budget": float(total_budget),
         "days": days_safe,
         "fare": fare_safe,
         "school_load": load_safe,
-        "savings_pct": sav_clamped,
-        "prev_spent": prev_safe,
     }
     base = custom_rule_prediction(
         sample["total_budget"],
         sample["days"],
         sample["fare"],
         sample["school_load"],
-        sample["savings_pct"],
-        sample["prev_spent"],
     )
     ml_val = round(ml_predict_row(sample, ML_WEIGHTS), 2)
-    hybrid_val = round(0.35 * base["custom_pred"] + 0.65 * ml_val, 2)
+    hybrid_val = round(0.45 * base["custom_pred"] + 0.55 * ml_val, 2)
 
     fixed_daily = round(fare_safe + load_safe, 2)
     est_food = round(max(0.0, hybrid_val - fixed_daily), 2)
     daily_budget = round(base["daily_budget"], 2)
     remaining_vs_budget = round(daily_budget - hybrid_val, 2)
     projected_period_spend = round(hybrid_val * days_safe, 2)
-    target_savings_pesos = round(float(total_budget) * (sav_clamped / 100.0), 2)
+    estimated_week_leftover = round(max(0.0, float(total_budget) - projected_period_spend), 2)
 
     if fixed_daily > daily_budget:
         alert_level = "high_fixed"
     elif remaining_vs_budget < 0:
         alert_level = "over"
-    elif remaining_vs_budget < max(15.0, daily_budget * 0.15):
+    elif est_food < 55.0 or remaining_vs_budget < max(12.0, daily_budget * 0.12):
         alert_level = "tight"
     else:
         alert_level = "safe"
 
     return {
+        "days": days_safe,
         "daily_budget": daily_budget,
         "fare": fare_safe,
         "school_load": load_safe,
@@ -244,7 +224,7 @@ def compute_single_prediction(
         "est_food": est_food,
         "remaining_vs_budget": remaining_vs_budget,
         "projected_period_spend": projected_period_spend,
-        "target_savings_pesos": target_savings_pesos,
+        "estimated_week_leftover": estimated_week_leftover,
         "alert_level": alert_level,
         "custom_pred": base["custom_pred"],
         "ml_pred": ml_val,
@@ -252,133 +232,184 @@ def compute_single_prediction(
     }
 
 
+def build_tipid_advice(r: dict, lang: str) -> list[str]:
+    tips = []
+    if lang == "tl":
+        if r["alert_level"] == "high_fixed":
+            shortfall = r["fixed_daily"] - r["daily_budget"]
+            tips.append(f"• Kulang ng ₱{shortfall:.2f}/araw ang daily budget para sa pamasahe at load pa lang—mag-weekly load promo o bawasan ang hindi kailangang biyahe.")
+        elif r["alert_level"] == "over":
+            excess = abs(r["remaining_vs_budget"])
+            tips.append(f"• Bawasan ng ₱{excess:.2f}/araw ang gastos sa pagkain at snacks para magkasya ang baon hanggang {r['days']} araw ng pasok.")
+        elif r["alert_level"] == "tight":
+            tips.append(f"• ₱{r['est_food']:.2f}/araw lang ang natitira para sa pagkain—magbaon ng sariling tubig at lutong ulam/kanin mula sa bahay para makatipid.")
+        else:
+            tips.append(f"• Maganda ang hati ng baon mo para sa {r['days']} araw: kung susundin ang ₱{r['hybrid_pred']:.2f}/araw limit, may matitirang ₱{r['estimated_week_leftover']:.2f} sa dulo ng linggo.")
+
+        if r["school_load"] >= 20.0:
+            tips.append(f"• Tip sa Load (₱{r['school_load']:.2f}/araw): Mas mura ang weekly data/student promo kaysa araw-araw na pagpapaload.")
+        if r["fare"] >= 40.0:
+            tips.append(f"• Tip sa Pamasahe (₱{r['fare']:.2f}/araw): Laging ipakita ang Student ID para sa student discount at maglakad na lang sa malalapit na lakad.")
+        if r["est_food"] > 0:
+            snack_cap = round(r["est_food"] * 0.25, 2)
+            meal_cap = round(r["est_food"] - snack_cap, 2)
+            tips.append(f"• Hati ng Pagkain (₱{r['est_food']:.2f}): Ilaan ang ₱{meal_cap:.2f} sa pangunahing pagkain at ₱{snack_cap:.2f} lang sa meryenda o school printing.")
+    else:
+        if r["alert_level"] == "high_fixed":
+            shortfall = r["fixed_daily"] - r["daily_budget"]
+            tips.append(f"• Daily budget is short by ₱{shortfall:.2f}/day for fare and load alone—switch to a weekly load promo or cut extra trips.")
+        elif r["alert_level"] == "over":
+            excess = abs(r["remaining_vs_budget"])
+            tips.append(f"• Trim ₱{excess:.2f}/day from food and snacks so your allowance lasts across all {r['days']} school days.")
+        elif r["alert_level"] == "tight":
+            tips.append(f"• Only ₱{r['est_food']:.2f}/day is left for meals—bring refillable water and packed food from home to stay within budget.")
+        else:
+            tips.append(f"• Healthy plan for {r['days']} school days: keeping daily spend near ₱{r['hybrid_pred']:.2f}/day can leave around ₱{r['estimated_week_leftover']:.2f} unspent.")
+
+        if r["school_load"] >= 20.0:
+            tips.append(f"• Data Load Tip (₱{r['school_load']:.2f}/day): Weekly student/data promos usually cost less than daily load top-ups.")
+        if r["fare"] >= 40.0:
+            tips.append(f"• Fare Tip (₱{r['fare']:.2f}/day): Present your Student ID for student fare discounts and walk short distances.")
+        if r["est_food"] > 0:
+            snack_cap = round(r["est_food"] * 0.25, 2)
+            meal_cap = round(r["est_food"] - snack_cap, 2)
+            tips.append(f"• Meal Split (₱{r['est_food']:.2f}): Allocate ₱{meal_cap:.2f} for main meals and cap snacks/printing at ₱{snack_cap:.2f}.")
+    return tips
+
+
 STATE = {"lang": "tl", "dark": True, "tab": "predictor"}
-PRED_HOLDER = {"data": compute_single_prediction(1000.0, 5, 40.0, 25.0, 15.0, 110.0)}
+PRED_HOLDER = {"data": compute_single_prediction(1000.0, 5, 40.0, 20.0)}
 
 I18N = {
     "tl": {
         "brand": "JuanBaon",
         "nav_label": "NAVIGATION",
-        "hero_l1": "Predict Your Daily",
-        "hero_l2": "Allowance",
-        "hero_sub": f"Tinatayang pang-araw na gastos base sa baon, pamasahe, load, target na ipon, at gastos kahapon ({len(DATASET)} rows: {len(TRAIN_DATA)} train, {len(TEST_DATA)} test).",
-        "how_btn": "? How It Works",
+        "hero_l1": "Smart Weekly Baon",
+        "hero_l2": "Budget & Tipid Planner",
+        "hero_sub": "Tinutulungan ang estudyante na pagkasyahin ang baon sa mga araw ng pasok sa isang linggo at nagbibigay ng tip kung paano makakatipid.",
+        "how_btn": "? Paano Gamitin",
         "how_title": "Paano Gumagana ang JuanBaon",
-        "how_s1_t": "1. Kinakalkula Muna ang Ipon at Fixed Costs",
-        "how_s1_d": "Ibinabawas muna ang Target na Ipon (%) sa kabuuang baon, hinahati sa bilang ng araw, at inuuna ang pamasahe at school/data load.",
-        "how_s2_t": "2. Pinagsasama ang Rule Engine at Machine Learning",
-        "how_s2_d": "Ang Custom Algorithm ay sumusunod sa budget logic, habang ang ML Model (Gradient Descent) ay natututo sa 3,200 training records.",
-        "how_s3_t": "3. Hybrid Prediction, Breakdown at History",
-        "how_s3_d": "Ang Hybrid Core (35% Custom + 65% ML) ang pangunahing rekomendasyon, may overspending alert, at sine-save ang actual spent sa History.",
+        "how_s1_t": "1. Ilagay ang Weekly Baon at Araw ng Pasok",
+        "how_s1_d": "Hinahati ang kabuuang baon sa mga araw ng pasok at inuuna ang pamasahe at school/data load.",
+        "how_s2_t": "2. Kuwentahin ang Safe Daily Spend Limit",
+        "how_s2_d": "Pinagsasama ang Budget Rule Engine at ML Model upang malaman ang ligtas na gastos kada araw nang hindi kinakapos bago matapos ang linggo.",
+        "how_s3_t": "3. Sundin ang Smart Tipid Tips",
+        "how_s3_d": "Nagbibigay ang system ng konkretong payo sa pagkain at load base sa eksaktong budget mo.",
         "how_close": "Isara",
         "lang_btn": "⇄ English",
         "mode_light": "☀ Light Mode",
         "mode_dark": "☾ Dark Mode",
-        "tab_pred": "① Predictor",
+        "tab_pred": "① Budget & Tips",
         "tab_hist": "② History",
-        "sec1_title": "Input Parameters & Daily Forecast",
-        "sec1_step": "Palitan ang mga numero sa ibaba at i-click ang 'Predict Daily Expense'.",
-        "total": "Kabuuang Baon / Budget (₱)",
-        "days": "Ilang Araw Pagkakasyahin",
+        "sec1_title": "Weekly Baon & School Days Planner",
+        "sec1_step": "Ilagay ang iyong baon sa isang linggo at araw ng pasok, tapos i-click ang 'Compute Budget & Tips'.",
+        "total": "Kabuuang Baon sa Isang Linggo (₱)",
+        "days": "Ilang Araw ang Pasok",
         "fare": "Pamasahe Balikan / Araw (₱)",
         "load": "School / Data Load / Araw (₱)",
-        "sav": "Target na Ipon (%)",
-        "prev": "Gastos Kahapon (₱)",
-        "predict_btn": "▶ Predict Daily Expense",
+        "ph_total": "Hal. 1000",
+        "ph_days": "Hal. 5",
+        "ph_fare": "Hal. 40",
+        "ph_load": "Hal. 20",
+        "predict_btn": "▶ Compute Budget & Tips",
         "retrain_btn": "⚡ Retrain Model",
-        "guide": lambda r: f"Daily Budget: ₱{r['daily_budget']:.2f}   •   Fixed: ₱{r['fixed_daily']:.2f}",
-        "status_ready": "Handa na para i-test ang daily allowance prediction.",
-        "status_done": "Na-update na ang prediction at na-save sa history.",
-        "status_retrained": "Na-retrain ang ML model at na-save sa model_weights.json.",
+        "guide": lambda r: f"Daily Budget: ₱{r['daily_budget']:.2f}   •   Fixed (Pamasahe+Load): ₱{r['fixed_daily']:.2f}",
+        "status_ready": "Handa na para planuhin ang iyong weekly baon at makatipid.",
+        "status_done": "Na-compute na ang daily budget plan, tipid tips, at na-save sa history.",
+        "status_retrained": "Na-retrain ang ML model at na-save sa model_weights_nosavings.json.",
         "status_err": "Pakilagay ay valid numbers sa lahat ng fields.",
-        "alert_safe": lambda r: f"PASOK SA BAON: May tinatayang ₱{r['remaining_vs_budget']:.2f} buffer pa kada araw (Target ipon: ₱{r['target_savings_pesos']:.2f}).",
-        "alert_tight": lambda r: f"SAKTO / MASIKIP: ₱{r['remaining_vs_budget']:.2f} na lang ang allowance buffer kada araw—iwasan ang biglaang dagdag-gastos.",
-        "alert_over": lambda r: f"BANTA NG OVERSPENDING: Lagpas ng ₱{abs(r['remaining_vs_budget']):.2f} sa daily budget ang forecast—bawasan ang food/discretionary spend.",
-        "alert_high_fixed": lambda r: f"MABIGAT ANG FIXED COST: Mas malaki ang pamasahe + load (₱{r['fixed_daily']:.2f}) kaysa daily budget (₱{r['daily_budget']:.2f})—ibabaan ang target ipon o tipirin ang load.",
-        "bd_title": "Daily Expense Breakdown (Hybrid Estimate)",
+        "alert_safe": lambda r: f"PASOK SA WEEKLY BAON: May ₱{r['remaining_vs_budget']:.2f}/araw buffer ka pa at tinatayang ₱{r['estimated_week_leftover']:.2f} ang matitipid sa {r['days']} araw.",
+        "alert_tight": lambda r: f"SAKTO LANG ANG BAON: ₱{r['est_food']:.2f}/araw lang ang natitira sa pagkain—sundin ang tipid tips sa ibaba para umabot sa huling araw ng pasok.",
+        "alert_over": lambda r: f"BABALA SA BUDGET: Lagpas ng ₱{abs(r['remaining_vs_budget']):.2f}/araw ang tinatayang gastos—bawasan ang meryenda o dagdag gastos.",
+        "alert_high_fixed": lambda r: f"KULANG SA FIXED COST: Mas malaki ang pamasahe + load (₱{r['fixed_daily']:.2f}) kaysa daily budget (₱{r['daily_budget']:.2f})—mag-weekly load promo o tipirin ang biyahe.",
+        "bd_title": "Hati ng Pang-araw-araw na Baon (Daily Allocation)",
         "bd_fare": lambda r: f"Pamasahe: ₱{r['fare']:.2f}",
         "bd_load": lambda r: f"Load: ₱{r['school_load']:.2f}",
-        "bd_food": lambda r: f"Est. Food / Extra: ₱{r['est_food']:.2f}",
-        "bd_proj": lambda r: f"Est. Total: ₱{r['projected_period_spend']:.2f}",
-        "c1_badge": "◆ RULE ENGINE",
-        "c1_title": "Custom Algorithm",
-        "c1_sub": "Budget, ipon, at kahapon logic",
-        "c2_badge": "▲ ML MODEL",
-        "c2_title": "ML Model",
+        "bd_food": lambda r: f"Safe Food / Needs: ₱{r['est_food']:.2f}",
+        "bd_proj": lambda r: f"Est. {r['days']}d Spend: ₱{r['projected_period_spend']:.2f}",
+        "tips_title": "Smart Tipid Tips Para Mapagkasya ang Baon",
+        "c1_badge": "◆ BUDGET RULE",
+        "c1_title": "Rule-Based Limit",
+        "c1_sub": "Safe daily cap sa mga araw ng pasok",
+        "c2_badge": "▲ ML ESTIMATE",
+        "c2_title": "ML Spend Guide",
         "c2_sub": "Gradient descent (3,200 train)",
-        "c3_badge": "★ HYBRID CORE",
-        "c3_title": "Hybrid Prediction",
-        "c3_sub": "35% Custom + 65% ML blend",
-        "sec4_title": "Prediction History & Actual Spent Tracker",
-        "sec4_note": "I-log ang Actual Spent pagkatapos ng araw upang makita ang prediction error (MAE).",
+        "c3_badge": "★ RECOMMENDED LIMIT",
+        "c3_title": "Recommended Daily Spend",
+        "c3_sub": "Pinakamainam na limit kada araw",
+        "sec4_title": "Saved Budget Plans & Actual Spent Tracker",
+        "sec4_note": "I-log ang totoong nagastos (Actual Spent) pagkatapos ng klase upang makita kung nasunod ang budget plan.",
         "refresh_hist_btn": "↻ Refresh History",
         "mae_empty": "MAE (Mean Abs. Error): Wala pang na-log na Actual Spent.",
         "mae_val": lambda mae, cnt: f"MAE (Mean Abs. Error): ₱{mae:.2f}  ({cnt} logged record/s)",
         "actual_modal_title": "I-log ang Actual Spent",
-        "actual_modal_label": "Actual Spent sa Araw na Ito (₱)",
+        "actual_modal_label": "Totoong Nagastos sa Araw na Ito (₱)",
         "actual_save_btn": "I-save Actual Spent",
         "actual_cancel_btn": "Kanselahin",
     },
     "en": {
         "brand": "JuanBaon",
         "nav_label": "NAVIGATION",
-        "hero_l1": "Predict Your Daily",
-        "hero_l2": "Allowance",
-        "hero_sub": f"Estimates daily spending from budget, fare, load, savings goal, and previous spend ({len(DATASET)} rows: {len(TRAIN_DATA)} train, {len(TEST_DATA)} test).",
+        "hero_l1": "Smart Weekly Baon",
+        "hero_l2": "Budget & Saving Planner",
+        "hero_sub": "Helps students stretch their weekly allowance across school days with practical money-saving tips.",
         "how_btn": "? How It Works",
         "how_title": "How JuanBaon Works",
-        "how_s1_t": "1. Deducts Target Savings & Fixed Costs First",
-        "how_s1_d": "Subtracts Target Savings (%) from total budget, divides across days, and prioritizes daily fare and school/data load.",
-        "how_s2_t": "2. Combines Rule Engine & Machine Learning",
-        "how_s2_d": "The Custom Algorithm enforces budget rules while the ML Model (Gradient Descent) learns patterns from 3,200 training records.",
-        "how_s3_t": "3. Hybrid Forecast, Breakdown & History",
-        "how_s3_d": "The Hybrid Core (35% Custom + 65% ML) gives the main daily estimate, shows spending alerts, and tracks actual spend error in History.",
+        "how_s1_t": "1. Enter Weekly Allowance & School Days",
+        "how_s1_d": "Divides your weekly allowance across school days and prioritizes daily fare and school/data load.",
+        "how_s2_t": "2. Computes Safe Daily Spend Limit",
+        "how_s2_d": "Blends the Budget Rule Engine and ML Model to recommend a safe daily spend cap so you never run short before Friday.",
+        "how_s3_t": "3. Follow Smart Money-Saving Tips",
+        "how_s3_d": "Gives tailored tips on meals and load based on your exact numbers.",
         "how_close": "Close",
         "lang_btn": "⇄ Tagalog",
         "mode_light": "☀ Light Mode",
         "mode_dark": "☾ Dark Mode",
-        "tab_pred": "① Predictor",
+        "tab_pred": "① Budget & Tips",
         "tab_hist": "② History",
-        "sec1_title": "Input Parameters & Daily Forecast",
-        "sec1_step": "Adjust the values below and click 'Predict Daily Expense'.",
-        "total": "Total Budget / Allowance (₱)",
-        "days": "Number of Days",
+        "sec1_title": "Weekly Baon & School Days Planner",
+        "sec1_step": "Enter your weekly allowance and school days, then click 'Compute Budget & Tips'.",
+        "total": "Total Weekly Allowance (₱)",
+        "days": "Number of School Days",
         "fare": "Round-Trip Fare / Day (₱)",
         "load": "School / Data Load / Day (₱)",
-        "sav": "Target Savings (%)",
-        "prev": "Previous Day Spent (₱)",
-        "predict_btn": "▶ Predict Daily Expense",
+        "ph_total": "e.g. 1000",
+        "ph_days": "e.g. 5",
+        "ph_fare": "e.g. 40",
+        "ph_load": "e.g. 20",
+        "predict_btn": "▶ Compute Budget & Tips",
         "retrain_btn": "⚡ Retrain Model",
-        "guide": lambda r: f"Daily Budget: ₱{r['daily_budget']:.2f}   •   Fixed: ₱{r['fixed_daily']:.2f}",
-        "status_ready": "Ready to test daily allowance prediction.",
-        "status_done": "Prediction updated and saved to history.",
-        "status_retrained": "ML model retrained and cached to model_weights.json.",
+        "guide": lambda r: f"Daily Budget: ₱{r['daily_budget']:.2f}   •   Fixed (Fare+Load): ₱{r['fixed_daily']:.2f}",
+        "status_ready": "Ready to plan your weekly allowance and saving tips.",
+        "status_done": "Daily budget plan and saving tips updated and saved to history.",
+        "status_retrained": "ML model retrained and cached to model_weights_nosavings.json.",
         "status_err": "Please enter valid numbers in all fields.",
-        "alert_safe": lambda r: f"ON TRACK: Estimated ₱{r['remaining_vs_budget']:.2f} daily buffer remaining (Target savings: ₱{r['target_savings_pesos']:.2f}).",
-        "alert_tight": lambda r: f"TIGHT BUFFER: Only ₱{r['remaining_vs_budget']:.2f} daily buffer left—watch out for extra expenses.",
-        "alert_over": lambda r: f"OVERSPENDING ALERT: Forecast exceeds daily budget by ₱{abs(r['remaining_vs_budget']):.2f}—trim discretionary spend.",
-        "alert_high_fixed": lambda r: f"HIGH FIXED COSTS: Fare + load (₱{r['fixed_daily']:.2f}) exceeds daily budget (₱{r['daily_budget']:.2f})—lower savings target or reduce load.",
-        "bd_title": "Daily Expense Breakdown (Hybrid Estimate)",
+        "alert_safe": lambda r: f"ON TRACK: You have ₱{r['remaining_vs_budget']:.2f}/day buffer and an estimated ₱{r['estimated_week_leftover']:.2f} unspent over {r['days']} school days.",
+        "alert_tight": lambda r: f"TIGHT ALLOWANCE: Only ₱{r['est_food']:.2f}/day left for meals—follow the saving tips below to last all week.",
+        "alert_over": lambda r: f"BUDGET WARNING: Forecast exceeds daily budget by ₱{abs(r['remaining_vs_budget']):.2f}/day—trim snacks or extra spend.",
+        "alert_high_fixed": lambda r: f"FIXED COST SHORTFALL: Fare + load (₱{r['fixed_daily']:.2f}) exceeds daily budget (₱{r['daily_budget']:.2f})—use weekly load promos or cut extra trips.",
+        "bd_title": "Daily Allowance Allocation",
         "bd_fare": lambda r: f"Fare: ₱{r['fare']:.2f}",
         "bd_load": lambda r: f"Load: ₱{r['school_load']:.2f}",
-        "bd_food": lambda r: f"Est. Food / Extra: ₱{r['est_food']:.2f}",
-        "bd_proj": lambda r: f"Est. Period Total: ₱{r['projected_period_spend']:.2f}",
-        "c1_badge": "◆ RULE ENGINE",
-        "c1_title": "Custom Algorithm",
-        "c1_sub": "Budget, savings, and prior spend logic",
-        "c2_badge": "▲ ML MODEL",
-        "c2_title": "ML Model",
+        "bd_food": lambda r: f"Safe Food / Needs: ₱{r['est_food']:.2f}",
+        "bd_proj": lambda r: f"Est. {r['days']}d Spend: ₱{r['projected_period_spend']:.2f}",
+        "tips_title": "Smart Money-Saving Tips for Your School Week",
+        "c1_badge": "◆ BUDGET RULE",
+        "c1_title": "Rule-Based Limit",
+        "c1_sub": "Safe daily cap across school days",
+        "c2_badge": "▲ ML ESTIMATE",
+        "c2_title": "ML Spend Guide",
         "c2_sub": "Gradient descent (3,200 train)",
-        "c3_badge": "★ HYBRID CORE",
-        "c3_title": "Hybrid Prediction",
-        "c3_sub": "35% Custom + 65% ML blend",
-        "sec4_title": "Prediction History & Actual Spent Tracker",
-        "sec4_note": "Log Actual Spent after your day to evaluate prediction accuracy (MAE).",
+        "c3_badge": "★ RECOMMENDED LIMIT",
+        "c3_title": "Recommended Daily Spend",
+        "c3_sub": "Optimal daily spending cap",
+        "sec4_title": "Saved Budget Plans & Actual Spent Tracker",
+        "sec4_note": "Log your Actual Spent after class to check how closely you followed your budget plan.",
         "refresh_hist_btn": "↻ Refresh History",
         "mae_empty": "MAE (Mean Abs. Error): No Actual Spent logged yet.",
         "mae_val": lambda mae, cnt: f"MAE (Mean Abs. Error): ₱{mae:.2f}  ({cnt} logged record/s)",
         "actual_modal_title": "Log Actual Spent",
-        "actual_modal_label": "Actual Spent for This Day (₱)",
+        "actual_modal_label": "Actual Spent Today (₱)",
         "actual_save_btn": "Save Actual Spent",
         "actual_cancel_btn": "Cancel",
     },
@@ -469,7 +500,7 @@ def index_page():
     """)
 
     dark_view = ui.dark_mode(STATE["dark"])
-    actual_target = {"id": None, "current_val": ""}
+    actual_target = {"id": None}
 
     def tr():
         return I18N[STATE["lang"]]
@@ -508,7 +539,7 @@ def index_page():
         actual_card = ui.column().classes("w-full max-w-[400px] p-5 rounded-2xl gap-3")
         with actual_card:
             actual_title_lbl = ui.label("").classes("font-head text-lg font-bold")
-            actual_input = ui.input(value="").props("outlined dense").classes("w-full font-mono-num")
+            actual_input = ui.input(value="", placeholder="0.00").props("outlined dense").classes("w-full font-mono-num")
             with ui.row().classes("w-full justify-end gap-2"):
                 actual_cancel_btn = ui.button("", on_click=actual_dialog.close).classes("ui-btn font-head font-bold px-3 py-1")
                 actual_save_btn = ui.button("", on_click=lambda: submit_actual_spent()).classes("ui-btn font-head font-bold px-4 py-1")
@@ -548,12 +579,10 @@ def index_page():
                 sec1_step_lbl = ui.label("").classes("text-sm")
 
                 with ui.grid(columns=2).classes("w-full gap-3"):
-                    total_in = ui.input(value="1000.0").props("outlined dense").classes("w-full font-mono-num")
-                    days_in = ui.input(value="5").props("outlined dense").classes("w-full font-mono-num")
-                    fare_in = ui.input(value="40.0").props("outlined dense").classes("w-full font-mono-num")
-                    load_in = ui.input(value="25.0").props("outlined dense").classes("w-full font-mono-num")
-                    sav_in = ui.input(value="15.0").props("outlined dense").classes("w-full font-mono-num")
-                    prev_in = ui.input(value="110.0").props("outlined dense").classes("w-full font-mono-num")
+                    total_in = ui.input(value="").props("outlined dense").classes("w-full font-mono-num")
+                    days_in = ui.input(value="").props("outlined dense").classes("w-full font-mono-num")
+                    fare_in = ui.input(value="").props("outlined dense").classes("w-full font-mono-num")
+                    load_in = ui.input(value="").props("outlined dense").classes("w-full font-mono-num")
 
                 strip_box = ui.row().classes("w-full p-3 rounded-xl items-center justify-between gap-3 flex-wrap")
                 with strip_box:
@@ -574,6 +603,11 @@ def index_page():
                         bd_load_lbl = ui.label("")
                         bd_food_lbl = ui.label("")
                         bd_proj_lbl = ui.label("")
+
+                tips_box = ui.column().classes("w-full p-4 rounded-xl gap-2")
+                with tips_box:
+                    tips_title_lbl = ui.label("").classes("font-head text-sm font-bold")
+                    tips_list_col = ui.column().classes("w-full gap-1")
 
                 with ui.grid(columns=3).classes("w-full gap-4"):
                     c1_card = ui.column().classes("p-4 rounded-2xl gap-2 showcase-card")
@@ -650,11 +684,11 @@ def index_page():
 
                 history_columns = [
                     {"name": "id", "label": "ID", "field": "id", "align": "left"},
-                    {"name": "total_budget", "label": "Budget (₱)", "field": "total_budget", "align": "right"},
-                    {"name": "days", "label": "Days", "field": "days", "align": "right"},
-                    {"name": "hybrid_pred", "label": "Hybrid (₱)", "field": "hybrid_pred", "align": "right"},
+                    {"name": "total_budget", "label": "Weekly Baon (₱)", "field": "total_budget", "align": "right"},
+                    {"name": "days", "label": "School Days", "field": "days", "align": "right"},
+                    {"name": "hybrid_pred", "label": "Daily Limit (₱)", "field": "hybrid_pred", "align": "right"},
                     {"name": "actual_spent", "label": "Actual (₱)", "field": "actual_spent_disp", "align": "right"},
-                    {"name": "abs_err", "label": "Error (₱)", "field": "abs_err_disp", "align": "right"},
+                    {"name": "abs_err", "label": "Diff (₱)", "field": "abs_err_disp", "align": "right"},
                     {"name": "created_at", "label": "Saved At", "field": "created_at", "align": "left"},
                     {"name": "actions", "label": "Action", "field": "actions", "align": "center"},
                 ]
@@ -755,6 +789,7 @@ def index_page():
             pnl.style(f"background-color: {p['card_bg']}; border: 1px solid {p['card_border']};")
         strip_box.style(f"background-color: {p['strip_bg']}; border: 1px solid {p['sub_border']};")
         breakdown_box.style(f"background-color: {p['sub_bg']}; border: 1px solid {p['sub_border']};")
+        tips_box.style(f"background-color: {p['sub_bg']}; border: 1.5px solid {p['accent']};")
         mae_box.style(f"background-color: {p['sub_bg']}; border: 1px solid {p['sub_border']};")
         mae_lbl.style(f"color: {p['accent']};")
 
@@ -786,6 +821,13 @@ def index_page():
         bd_food_lbl.style(f"color: {p['accent']};")
         bd_proj_lbl.text = d["bd_proj"](r_now)
         bd_proj_lbl.style(f"color: {p['gold']};")
+
+        tips_title_lbl.text = d["tips_title"]
+        tips_title_lbl.style(f"color: {p['gold']};")
+        tips_list_col.clear()
+        with tips_list_col:
+            for tip_line in build_tipid_advice(r_now, STATE["lang"]):
+                ui.label(tip_line).classes("text-xs").style(f"color: {p['text_main']};")
 
         how_card.style(f"background-color: {p['card_bg']}; border: 1.5px solid {p['hero_border']}; color: {p['text_main']};")
         for hbox in (how_box_1, how_box_2, how_box_3):
@@ -863,12 +905,10 @@ def index_page():
         sec1_step_lbl.text = d["sec1_step"]
         sec1_step_lbl.style(f"color: {p['text_sub']};")
 
-        total_in.props(f'label="{d["total"]}"')
-        days_in.props(f'label="{d["days"]}"')
-        fare_in.props(f'label="{d["fare"]}"')
-        load_in.props(f'label="{d["load"]}"')
-        sav_in.props(f'label="{d["sav"]}"')
-        prev_in.props(f'label="{d["prev"]}"')
+        total_in.props(f'label="{d["total"]}" placeholder="{d["ph_total"]}"')
+        days_in.props(f'label="{d["days"]}" placeholder="{d["ph_days"]}"')
+        fare_in.props(f'label="{d["fare"]}" placeholder="{d["ph_fare"]}"')
+        load_in.props(f'label="{d["load"]}" placeholder="{d["ph_load"]}"')
 
         predict_btn.text = d["predict_btn"]
         predict_btn.style(f"background-color: {p['cta_bg']} !important; color: {p['cta_fg']} !important;")
@@ -935,13 +975,11 @@ def index_page():
     def on_predict():
         d = tr()
         try:
-            tot_val = float(total_in.value or 1000.0)
-            days_val = int(float(days_in.value or 5))
-            fare_val = float(fare_in.value or 0.0)
-            load_val = float(load_in.value or 0.0)
-            sav_val = float(sav_in.value or 15.0)
-            prev_val = float(prev_in.value or 0.0)
-            res = compute_single_prediction(tot_val, days_val, fare_val, load_val, sav_val, prev_val)
+            tot_val = float((total_in.value or "").strip() or 1000.0)
+            days_val = int(float((days_in.value or "").strip() or 5))
+            fare_val = float((fare_in.value or "").strip() or 0.0)
+            load_val = float((load_in.value or "").strip() or 0.0)
+            res = compute_single_prediction(tot_val, days_val, fare_val, load_val)
         except ValueError:
             apply_ui(status_msg=d["status_err"])
             return
@@ -953,8 +991,8 @@ def index_page():
                 "days": days_val,
                 "fare": fare_val,
                 "school_load": load_val,
-                "savings_pct": sav_val,
-                "prev_spent": prev_val,
+                "savings_pct": 0.0,
+                "prev_spent": 0.0,
                 "custom_pred": res["custom_pred"],
                 "ml_pred": res["ml_pred"],
                 "hybrid_pred": res["hybrid_pred"],
