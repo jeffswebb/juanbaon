@@ -277,13 +277,16 @@ def build_tipid_advice(r: dict, lang: str) -> list[str]:
     return tips
 
 
-STATE = {"lang": "tl", "dark": True, "tab": "predictor"}
+STATE = {"lang": "tl", "dark": True, "tab": "predictor", "nav_collapsed": True}
 PRED_HOLDER = {"data": compute_single_prediction(1000.0, 5, 40.0, 20.0)}
 
 I18N = {
     "tl": {
         "brand": "JuanBaon",
+        "brand_sign": "JB",
         "nav_label": "NAVIGATION",
+        "collapse_btn": "« I-minimize",
+        "expand_btn": "»",
         "hero_l1": "Smart Weekly Baon",
         "hero_l2": "Budget & Tipid Planner",
         "hero_sub": "Tinutulungan ang estudyante na pagkasyahin ang baon sa mga araw ng pasok sa isang linggo at nagbibigay ng tip kung paano makakatipid.",
@@ -297,10 +300,15 @@ I18N = {
         "how_s3_d": "Nagbibigay ang system ng konkretong payo sa pagkain at load base sa eksaktong budget mo.",
         "how_close": "Isara",
         "lang_btn": "⇄ English",
+        "lang_sign": "⇄ EN",
         "mode_light": "☀ Light Mode",
         "mode_dark": "☾ Dark Mode",
+        "mode_light_sign": "☀",
+        "mode_dark_sign": "☾",
         "tab_pred": "① Budget & Tips",
         "tab_hist": "② History",
+        "tab_pred_sign": "①",
+        "tab_hist_sign": "②",
         "sec1_title": "Weekly Baon & School Days Planner",
         "sec1_step": "Ilagay ang iyong baon sa isang linggo at araw ng pasok, tapos i-click ang 'Compute Budget & Tips'.",
         "total": "Kabuuang Baon sa Isang Linggo (₱)",
@@ -349,7 +357,10 @@ I18N = {
     },
     "en": {
         "brand": "JuanBaon",
+        "brand_sign": "JB",
         "nav_label": "NAVIGATION",
+        "collapse_btn": "« Minimize",
+        "expand_btn": "»",
         "hero_l1": "Smart Weekly Baon",
         "hero_l2": "Budget & Saving Planner",
         "hero_sub": "Helps students stretch their weekly allowance across school days with practical money-saving tips.",
@@ -363,10 +374,15 @@ I18N = {
         "how_s3_d": "Gives tailored tips on meals and load based on your exact numbers.",
         "how_close": "Close",
         "lang_btn": "⇄ Tagalog",
+        "lang_sign": "⇄ TL",
         "mode_light": "☀ Light Mode",
         "mode_dark": "☾ Dark Mode",
+        "mode_light_sign": "☀",
+        "mode_dark_sign": "☾",
         "tab_pred": "① Budget & Tips",
         "tab_hist": "② History",
+        "tab_pred_sign": "①",
+        "tab_hist_sign": "②",
         "sec1_title": "Weekly Baon & School Days Planner",
         "sec1_step": "Enter your weekly allowance and school days, then click 'Compute Budget & Tips'.",
         "total": "Total Weekly Allowance (₱)",
@@ -544,41 +560,45 @@ def index_page():
                 actual_cancel_btn = ui.button("", on_click=actual_dialog.close).classes("ui-btn font-head font-bold px-3 py-1")
                 actual_save_btn = ui.button("", on_click=lambda: submit_actual_spent()).classes("ui-btn font-head font-bold px-4 py-1")
 
-    shell = ui.row().classes("w-full max-w-[1060px] mx-auto items-start gap-4 flex-wrap md:flex-nowrap")
+    shell = ui.row().classes("w-full max-w-[1060px] mx-auto items-start gap-2 sm:gap-4 flex-nowrap")
 
     with shell:
-        side_box = ui.column().classes("w-full md:w-[235px] shrink-0 p-5 rounded-2xl gap-3")
+        side_box = ui.column().classes("w-[56px] shrink-0 p-1.5 rounded-2xl gap-2 items-center")
         with side_box:
-            brand_lbl = ui.label("").classes("font-mono-num text-base font-bold tracking-wider")
-            nav_tag_lbl = ui.label("").classes("font-mono-num text-[11px] font-bold tracking-widest")
+            nav_top_row = ui.row().classes("w-full items-center justify-center gap-1")
+            with nav_top_row:
+                brand_lbl = ui.label("").classes("font-mono-num text-sm font-bold tracking-wider")
+                toggle_nav_btn = ui.button("", on_click=lambda: toggle_nav()).classes("ui-btn font-mono-num text-xs font-bold px-2 py-1")
 
-            tab_pred_btn = ui.button("", on_click=lambda: set_tab("predictor")).classes("ui-btn font-head text-sm font-bold w-full justify-start px-4 py-2")
-            tab_hist_btn = ui.button("", on_click=lambda: set_tab("history")).classes("ui-btn font-head text-sm font-bold w-full justify-start px-4 py-2")
+            nav_tag_lbl = ui.label("").classes("font-mono-num text-[10px] font-bold tracking-widest")
 
-            ui.separator().classes("my-1 opacity-30")
+            tab_pred_btn = ui.button("", on_click=lambda: set_tab("predictor")).classes("ui-btn font-head text-xs font-bold w-full justify-center px-2 py-2")
+            tab_hist_btn = ui.button("", on_click=lambda: set_tab("history")).classes("ui-btn font-head text-xs font-bold w-full justify-center px-2 py-2")
 
-            mode_btn = ui.button("", on_click=lambda: toggle_mode()).classes("ui-btn font-head text-xs font-bold w-full justify-start px-4 py-2")
-            lang_btn = ui.button("", on_click=lambda: toggle_lang()).classes("ui-btn font-head text-xs font-bold w-full justify-start px-4 py-2")
+            ui.separator().classes("my-0.5 opacity-30")
 
-        right_col = ui.column().classes("flex-1 min-w-0 w-full gap-4")
+            mode_btn = ui.button("", on_click=lambda: toggle_mode()).classes("ui-btn font-head text-xs font-bold w-full justify-center px-2 py-1.5")
+            lang_btn = ui.button("", on_click=lambda: toggle_lang()).classes("ui-btn font-mono-num text-[10px] font-bold w-full justify-center px-1.5 py-1.5")
+
+        right_col = ui.column().classes("flex-1 min-w-0 gap-3 sm:gap-4")
         with right_col:
-            hero_box = ui.column().classes("w-full p-6 rounded-2xl gap-2")
+            hero_box = ui.column().classes("w-full p-4 sm:p-6 rounded-2xl gap-2")
             with hero_box:
-                with ui.row().classes("w-full items-start justify-between gap-3 flex-wrap"):
+                with ui.row().classes("w-full items-start justify-between gap-2 flex-wrap"):
                     with ui.column().classes("gap-1"):
-                        hero_l1_lbl = ui.label("").classes("font-head text-3xl font-bold leading-tight")
-                        hero_l2_lbl = ui.label("").classes("font-serif-note text-4xl font-bold leading-tight")
-                    how_btn = ui.button("", icon="help_outline", on_click=how_dialog.open).classes("ui-btn font-head text-xs font-bold px-4 py-2")
+                        hero_l1_lbl = ui.label("").classes("font-head text-xl sm:text-3xl font-bold leading-tight")
+                        hero_l2_lbl = ui.label("").classes("font-serif-note text-2xl sm:text-4xl font-bold leading-tight")
+                    how_btn = ui.button("", icon="help_outline", on_click=how_dialog.open).classes("ui-btn font-head text-[11px] sm:text-xs font-bold px-3 sm:px-4 py-1.5 sm:py-2")
 
-                hero_sub_lbl = ui.label("").classes("text-sm")
+                hero_sub_lbl = ui.label("").classes("text-xs sm:text-sm")
                 status_lbl = ui.label("").classes("text-xs font-bold")
 
-            pred_panel = ui.column().classes("w-full p-6 rounded-2xl gap-4 tab-panel")
+            pred_panel = ui.column().classes("w-full p-4 sm:p-6 rounded-2xl gap-3 sm:gap-4 tab-panel")
             with pred_panel:
-                sec1_title_lbl = ui.label("").classes("font-head text-xl font-bold")
-                sec1_step_lbl = ui.label("").classes("text-sm")
+                sec1_title_lbl = ui.label("").classes("font-head text-lg sm:text-xl font-bold")
+                sec1_step_lbl = ui.label("").classes("text-xs sm:text-sm")
 
-                with ui.grid(columns=2).classes("w-full gap-3"):
+                with ui.grid(columns=2).classes("w-full gap-2 sm:gap-3"):
                     total_in = ui.input(value="").props("outlined dense").classes("w-full font-mono-num")
                     days_in = ui.input(value="").props("outlined dense").classes("w-full font-mono-num")
                     fare_in = ui.input(value="").props("outlined dense").classes("w-full font-mono-num")
@@ -587,9 +607,9 @@ def index_page():
                 strip_box = ui.row().classes("w-full p-3 rounded-xl items-center justify-between gap-3 flex-wrap")
                 with strip_box:
                     with ui.row().classes("items-center gap-2 flex-wrap"):
-                        predict_btn = ui.button("", on_click=lambda: on_predict()).classes("ui-btn font-head font-bold px-4 py-2")
+                        predict_btn = ui.button("", on_click=lambda: on_predict()).classes("ui-btn font-head font-bold px-3 sm:px-4 py-2 text-xs sm:text-sm")
                         retrain_btn = ui.button("", on_click=lambda: on_retrain_model()).classes("ui-btn font-head text-xs font-bold px-3 py-2")
-                    guide_lbl = ui.label("").classes("font-mono-num text-sm font-bold")
+                    guide_lbl = ui.label("").classes("font-mono-num text-xs sm:text-sm font-bold")
 
                 alert_box = ui.row().classes("w-full p-3 rounded-xl items-center gap-2")
                 with alert_box:
@@ -604,37 +624,37 @@ def index_page():
                         bd_food_lbl = ui.label("")
                         bd_proj_lbl = ui.label("")
 
-                tips_box = ui.column().classes("w-full p-4 rounded-xl gap-2")
+                tips_box = ui.column().classes("w-full p-3 sm:p-4 rounded-xl gap-2")
                 with tips_box:
                     tips_title_lbl = ui.label("").classes("font-head text-sm font-bold")
                     tips_list_col = ui.column().classes("w-full gap-1")
 
-                with ui.grid(columns=3).classes("w-full gap-4"):
-                    c1_card = ui.column().classes("p-4 rounded-2xl gap-2 showcase-card")
+                with ui.grid(columns=3).classes("w-full gap-2 sm:gap-4"):
+                    c1_card = ui.column().classes("p-3 sm:p-4 rounded-2xl gap-1.5 sm:gap-2 showcase-card")
                     with c1_card:
-                        c1_badge_lbl = ui.label("").classes("font-mono-num text-[11px] font-bold px-2 py-1 rounded")
-                        c1_title_lbl = ui.label("").classes("font-head text-base font-bold")
-                        c1_sub_lbl = ui.label("").classes("text-xs")
-                        custom_val_lbl = ui.label(f"₱{PRED_HOLDER['data']['custom_pred']:.2f}").classes("font-mono-num text-2xl font-bold")
+                        c1_badge_lbl = ui.label("").classes("font-mono-num text-[10px] sm:text-[11px] font-bold px-2 py-0.5 sm:py-1 rounded")
+                        c1_title_lbl = ui.label("").classes("font-head text-sm sm:text-base font-bold")
+                        c1_sub_lbl = ui.label("").classes("text-[11px] sm:text-xs")
+                        custom_val_lbl = ui.label(f"₱{PRED_HOLDER['data']['custom_pred']:.2f}").classes("font-mono-num text-lg sm:text-2xl font-bold")
 
-                    c2_card = ui.column().classes("p-4 rounded-2xl gap-2 showcase-card")
+                    c2_card = ui.column().classes("p-3 sm:p-4 rounded-2xl gap-1.5 sm:gap-2 showcase-card")
                     with c2_card:
-                        c2_badge_lbl = ui.label("").classes("font-mono-num text-[11px] font-bold px-2 py-1 rounded")
-                        c2_title_lbl = ui.label("").classes("font-head text-base font-bold")
-                        c2_sub_lbl = ui.label("").classes("text-xs")
-                        ml_val_lbl = ui.label(f"₱{PRED_HOLDER['data']['ml_pred']:.2f}").classes("font-mono-num text-2xl font-bold")
+                        c2_badge_lbl = ui.label("").classes("font-mono-num text-[10px] sm:text-[11px] font-bold px-2 py-0.5 sm:py-1 rounded")
+                        c2_title_lbl = ui.label("").classes("font-head text-sm sm:text-base font-bold")
+                        c2_sub_lbl = ui.label("").classes("text-[11px] sm:text-xs")
+                        ml_val_lbl = ui.label(f"₱{PRED_HOLDER['data']['ml_pred']:.2f}").classes("font-mono-num text-lg sm:text-2xl font-bold")
 
-                    c3_card = ui.column().classes("p-4 rounded-2xl gap-2 showcase-card")
+                    c3_card = ui.column().classes("p-3 sm:p-4 rounded-2xl gap-1.5 sm:gap-2 showcase-card")
                     with c3_card:
-                        c3_badge_lbl = ui.label("").classes("font-mono-num text-[11px] font-bold px-2 py-1 rounded")
-                        c3_title_lbl = ui.label("").classes("font-head text-base font-bold")
-                        c3_sub_lbl = ui.label("").classes("text-xs")
-                        hybrid_val_lbl = ui.label(f"₱{PRED_HOLDER['data']['hybrid_pred']:.2f}").classes("font-mono-num text-3xl font-bold")
+                        c3_badge_lbl = ui.label("").classes("font-mono-num text-[10px] sm:text-[11px] font-bold px-2 py-0.5 sm:py-1 rounded")
+                        c3_title_lbl = ui.label("").classes("font-head text-sm sm:text-base font-bold")
+                        c3_sub_lbl = ui.label("").classes("text-[11px] sm:text-xs")
+                        hybrid_val_lbl = ui.label(f"₱{PRED_HOLDER['data']['hybrid_pred']:.2f}").classes("font-mono-num text-xl sm:text-3xl font-bold")
 
-            hist_panel = ui.column().classes("w-full p-6 rounded-2xl gap-3 tab-panel")
+            hist_panel = ui.column().classes("w-full p-4 sm:p-6 rounded-2xl gap-3 tab-panel")
             with hist_panel:
-                sec4_title_lbl = ui.label("").classes("font-head text-xl font-bold")
-                sec4_note_lbl = ui.label("").classes("text-sm")
+                sec4_title_lbl = ui.label("").classes("font-head text-lg sm:text-xl font-bold")
+                sec4_note_lbl = ui.label("").classes("text-xs sm:text-sm")
 
                 mae_box = ui.row().classes("w-full p-3 rounded-xl items-center justify-between gap-2 flex-wrap")
                 with mae_box:
@@ -783,7 +803,34 @@ def index_page():
             for key_p, pnl in panel_map.items():
                 pnl.visible = STATE["tab"] == key_p
 
+        collapsed = bool(STATE["nav_collapsed"])
+        side_box.classes(
+            remove="w-[56px] w-[190px] sm:w-[225px] p-1.5 sm:p-5 gap-2 sm:gap-3 items-center items-stretch",
+            add=(
+                "w-[56px] p-1.5 gap-2 items-center"
+                if collapsed
+                else "w-[190px] sm:w-[225px] p-3 sm:p-5 gap-2.5 sm:gap-3 items-stretch"
+            ),
+        )
         side_box.style(f"background-color: {p['hero_bg']}; border: 1.5px solid {p['hero_border']};")
+        nav_top_row.classes(
+            remove="justify-center justify-between flex-col flex-row",
+            add="flex-col justify-center" if collapsed else "flex-row justify-between",
+        )
+        brand_lbl.text = d["brand_sign"] if collapsed else d["brand"]
+        brand_lbl.style(f"color: {p['gold']};")
+        toggle_nav_btn.text = d["expand_btn"] if collapsed else d["collapse_btn"]
+        toggle_nav_btn.style(f"background-color: {p['nav_bg']} !important; color: {p['accent']} !important; border: 1px solid {p['accent']};")
+
+        nav_tag_lbl.visible = not collapsed
+        nav_tag_lbl.text = d["nav_label"]
+        nav_tag_lbl.style(f"color: {p['text_sub']};")
+
+        tab_pred_btn.text = d["tab_pred_sign"] if collapsed else d["tab_pred"]
+        tab_hist_btn.text = d["tab_hist_sign"] if collapsed else d["tab_hist"]
+        for btn_c in (tab_pred_btn, tab_hist_btn):
+            btn_c.classes(remove="justify-center justify-start px-2 px-4", add="justify-center px-2" if collapsed else "justify-start px-3 sm:px-4")
+
         hero_box.style(f"background-color: {p['hero_bg']}; border: 1.5px solid {p['hero_border']};")
         for pnl in (pred_panel, hist_panel):
             pnl.style(f"background-color: {p['card_bg']}; border: 1px solid {p['card_border']};")
@@ -862,14 +909,6 @@ def index_page():
         c2_card.style(f"background-color: {p['sub_bg']}; border: 1px solid {p['sub_border']};")
         c3_card.style(f"background-color: {p['hyb_bg']}; border: 1.5px solid {p['hyb_border']};")
 
-        brand_lbl.text = d["brand"]
-        brand_lbl.style(f"color: {p['gold']};")
-        nav_tag_lbl.text = d["nav_label"]
-        nav_tag_lbl.style(f"color: {p['text_sub']};")
-
-        tab_pred_btn.text = d["tab_pred"]
-        tab_hist_btn.text = d["tab_hist"]
-
         for btn_c, key_c in (
             (tab_pred_btn, "predictor"),
             (tab_hist_btn, "history"),
@@ -881,11 +920,16 @@ def index_page():
             btn_c.style(f"background-color: {bg_c} !important; color: {fg_c} !important; border: 1px solid {border_c};")
 
         toggle_fg = "#FFFFFF" if STATE["dark"] else p["text_main"]
-        mode_btn.text = d["mode_light"] if STATE["dark"] else d["mode_dark"]
-        mode_btn.style(f"background-color: {p['nav_bg']} !important; color: {toggle_fg} !important;")
+        if collapsed:
+            mode_btn.text = d["mode_light_sign"] if STATE["dark"] else d["mode_dark_sign"]
+            lang_btn.text = d["lang_sign"]
+        else:
+            mode_btn.text = d["mode_light"] if STATE["dark"] else d["mode_dark"]
+            lang_btn.text = d["lang_btn"]
 
-        lang_btn.text = d["lang_btn"]
-        lang_btn.style(f"background-color: {p['nav_bg']} !important; color: {toggle_fg} !important;")
+        for t_btn in (mode_btn, lang_btn):
+            t_btn.classes(remove="justify-center justify-start px-1.5 px-2 px-4", add="justify-center px-1.5" if collapsed else "justify-start px-3 sm:px-4")
+            t_btn.style(f"background-color: {p['nav_bg']} !important; color: {toggle_fg} !important;")
 
         how_btn.text = d["how_btn"]
         how_btn.style(f"background-color: {p['nav_bg']} !important; color: {p['accent']} !important; border: 1px solid {p['accent']};")
@@ -950,6 +994,10 @@ def index_page():
         sec4_note_lbl.style(f"color: {p['text_sub']};")
         refresh_hist_btn.text = d["refresh_hist_btn"]
         refresh_hist_btn.style(f"background-color: {p['active_bg']} !important; color: #FFFFFF !important;")
+
+    def toggle_nav():
+        STATE["nav_collapsed"] = not STATE["nav_collapsed"]
+        apply_ui()
 
     def set_tab(name: str):
         STATE["tab"] = name
