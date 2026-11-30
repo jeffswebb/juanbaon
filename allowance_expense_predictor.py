@@ -18,7 +18,7 @@ def delete_prediction(record_id: int):
     import mysql.connector
 
     conn = mysql.connector.connect(
-        host="localhost",
+        host="127.0.0.1",
         port=3306,
         user="root",
         password="",
@@ -37,10 +37,20 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATASET_PATH = os.path.join(BASE_DIR, "allowance_expense_dataset_4000.csv")
 
 
-def custom_rule_prediction(total_budget: float, days: int, fare: float, school_load: float, savings_pct: float, prev_spent: float) -> dict:
+def custom_rule_prediction(
+    total_budget: float,
+    days: int,
+    fare: float,
+    school_load: float,
+    savings_pct: float,
+    prev_spent: float,
+) -> dict:
     days_safe = max(1, int(days))
     fixed_daily = max(0.0, float(fare)) + max(0.0, float(school_load))
-    net_total = max(0.0, float(total_budget) * (1.0 - max(0.0, min(80.0, float(savings_pct))) / 100.0))
+    net_total = max(
+        0.0,
+        float(total_budget) * (1.0 - max(0.0, min(80.0, float(savings_pct))) / 100.0),
+    )
     daily_budget = net_total / days_safe
     discretionary = max(0.0, daily_budget - fixed_daily)
     anchor_prev = max(0.0, float(prev_spent))
@@ -153,7 +163,14 @@ def ml_predict_row(row: dict, weights: list[float]) -> float:
     return max(0.0, val)
 
 
-def compute_single_prediction(total_budget: float, days: int, fare: float, school_load: float, savings_pct: float, prev_spent: float) -> dict:
+def compute_single_prediction(
+    total_budget: float,
+    days: int,
+    fare: float,
+    school_load: float,
+    savings_pct: float,
+    prev_spent: float,
+) -> dict:
     sample = {
         "total_budget": float(total_budget),
         "days": max(1, int(days)),
@@ -182,205 +199,209 @@ def compute_single_prediction(total_budget: float, days: int, fare: float, schoo
     }
 
 
-def run_nicegui_app():
-    state = {"lang": "tl", "dark": True, "tab": "predictor"}
-    pred_holder = {"data": compute_single_prediction(1000.0, 5, 40.0, 25.0, 15.0, 110.0)}
+STATE = {"lang": "tl", "dark": True, "tab": "predictor"}
+PRED_HOLDER = {"data": compute_single_prediction(1000.0, 5, 40.0, 25.0, 15.0, 110.0)}
 
-    i18n = {
-        "tl": {
-            "brand": "JuanBaon",
-            "nav_label": "NAVIGATION",
-            "hero_l1": "Predict Your Daily",
-            "hero_l2": "Allowance",
-            "hero_sub": f"Tinatayang pang-araw na gastos base sa baon, pamasahe, load, target na ipon, at gastos kahapon ({len(DATASET)} rows: {len(TRAIN_DATA)} train, {len(TEST_DATA)} test).",
-            "how_btn": "? How It Works",
-            "how_title": "Paano Gumagana ang JuanBaon",
-            "how_s1_t": "1. Kinakalkula Muna ang Ipon at Fixed Costs",
-            "how_s1_d": "Ibinabawas muna ang Target na Ipon (%) sa kabuuang baon, hinahati sa bilang ng araw, at inuuna ang pamasahe at school/data load.",
-            "how_s2_t": "2. Pinagsasama ang Rule Engine at Machine Learning",
-            "how_s2_d": "Ang Custom Algorithm ay sumusunod sa budget logic, habang ang ML Model (Gradient Descent) ay natututo sa 3,200 training records.",
-            "how_s3_t": "3. Hybrid Prediction at MySQL History",
-            "how_s3_d": "Ang Hybrid Core (35% Custom + 65% ML) ang pangunahing rekomendasyon, at bawat prediction ay awtomatikong sine-save sa History tab.",
-            "how_close": "Isara",
-            "lang_btn": "⇄ English",
-            "mode_light": "☀ Light Mode",
-            "mode_dark": "☾ Dark Mode",
-            "tab_pred": "① Predictor",
-            "tab_sim": "② Presets",
-            "tab_hist": "③ History",
-            "sec1_title": "Input Parameters & Daily Forecast",
-            "sec1_step": "Palitan ang mga numero sa ibaba at i-click ang 'Predict Daily Expense'.",
-            "total": "Kabuuang Baon / Budget (₱)",
-            "days": "Ilang Araw Pagkakasyahin",
-            "fare": "Pamasahe Balikan / Araw (₱)",
-            "load": "School / Data Load / Araw (₱)",
-            "sav": "Target na Ipon (%)",
-            "prev": "Gastos Kahapon (₱)",
-            "predict_btn": "▶ Predict Daily Expense",
-            "guide": lambda r: f"Daily Budget: ₱{r['daily_budget']:.2f}   •   Fixed: ₱{r['fare'] + r['school_load']:.2f}",
-            "status_ready": "Handa na para i-test ang daily allowance prediction.",
-            "status_done": "Na-update na ang prediction at na-save sa history.",
-            "status_err": "Pakilagay ay valid numbers sa lahat ng fields.",
-            "c1_badge": "◆ RULE ENGINE",
-            "c1_title": "Custom Algorithm",
-            "c1_sub": "Budget, ipon, at kahapon logic",
-            "c2_badge": "▲ ML MODEL",
-            "c2_title": "ML Model",
-            "c2_sub": "Gradient descent (3,200 train)",
-            "c3_badge": "★ HYBRID CORE",
-            "c3_title": "Hybrid Prediction",
-            "c3_sub": "35% Custom + 65% ML blend",
-            "sec3_title": "Quick Demo Presets",
-            "sec3_note": "Pindutin ang preset para awtomatikong malagyan ng sample values ang Predictor at makita agad ang resulta.",
-            "p1_btn": "▸ Preset A",
-            "p2_btn": "▸ Preset B",
-            "p3_btn": "▸ Preset C",
-            "p1_desc": "Tipid School Day: ₱800 baon / 5 araw • ₱20 pamasahe • ₱15 load • 20% ipon • ₱85 kahapon",
-            "p2_desc": "Sakto Baon: ₱1,000 baon / 5 araw • ₱40 pamasahe • ₱25 load • 15% ipon • ₱110 kahapon",
-            "p3_desc": "Mabigat na Pamasahe/Load: ₱1,200 baon / 4 araw • ₱70 pamasahe • ₱50 load • 10% ipon • ₱160 kahapon",
-            "sec4_title": "Prediction History (MySQL)",
-            "sec4_note": "Mga naka-save na prediction mula sa juanbaon_db (prediction_history).",
-            "refresh_hist_btn": "↻ Refresh History",
-        },
-        "en": {
-            "brand": "JuanBaon",
-            "nav_label": "NAVIGATION",
-            "hero_l1": "Predict Your Daily",
-            "hero_l2": "Allowance",
-            "hero_sub": f"Estimates daily spending from budget, fare, load, savings goal, and previous spend ({len(DATASET)} rows: {len(TRAIN_DATA)} train, {len(TEST_DATA)} test).",
-            "how_btn": "? How It Works",
-            "how_title": "How JuanBaon Works",
-            "how_s1_t": "1. Deducts Target Savings & Fixed Costs First",
-            "how_s1_d": "Subtracts Target Savings (%) from total budget, divides across days, and prioritizes daily fare and school/data load.",
-            "how_s2_t": "2. Combines Rule Engine & Machine Learning",
-            "how_s2_d": "The Custom Algorithm enforces budget rules while the ML Model (Gradient Descent) learns patterns from 3,200 training records.",
-            "how_s3_t": "3. Hybrid Forecast & MySQL History",
-            "how_s3_d": "The Hybrid Core (35% Custom + 65% ML) gives the main daily spending estimate and automatically saves every run to History.",
-            "how_close": "Close",
-            "lang_btn": "⇄ Tagalog",
-            "mode_light": "☀ Light Mode",
-            "mode_dark": "☾ Dark Mode",
-            "tab_pred": "① Predictor",
-            "tab_sim": "② Presets",
-            "tab_hist": "③ History",
-            "sec1_title": "Input Parameters & Daily Forecast",
-            "sec1_step": "Adjust the values below and click 'Predict Daily Expense'.",
-            "total": "Total Budget / Allowance (₱)",
-            "days": "Number of Days",
-            "fare": "Round-Trip Fare / Day (₱)",
-            "load": "School / Data Load / Day (₱)",
-            "sav": "Target Savings (%)",
-            "prev": "Previous Day Spent (₱)",
-            "predict_btn": "▶ Predict Daily Expense",
-            "guide": lambda r: f"Daily Budget: ₱{r['daily_budget']:.2f}   •   Fixed: ₱{r['fare'] + r['school_load']:.2f}",
-            "status_ready": "Ready to test daily allowance prediction.",
-            "status_done": "Prediction updated and saved to history.",
-            "status_err": "Please enter valid numbers in all fields.",
-            "c1_badge": "◆ RULE ENGINE",
-            "c1_title": "Custom Algorithm",
-            "c1_sub": "Budget, savings, and prior spend logic",
-            "c2_badge": "▲ ML MODEL",
-            "c2_title": "ML Model",
-            "c2_sub": "Gradient descent (3,200 train)",
-            "c3_badge": "★ HYBRID CORE",
-            "c3_title": "Hybrid Prediction",
-            "c3_sub": "35% Custom + 65% ML blend",
-            "sec3_title": "Quick Demo Presets",
-            "sec3_note": "Click a preset to load realistic sample values into the Predictor and compute right away.",
-            "p1_btn": "▸ Preset A",
-            "p2_btn": "▸ Preset B",
-            "p3_btn": "▸ Preset C",
-            "p1_desc": "Frugal School Day: ₱800 budget / 5 days • ₱20 fare • ₱15 load • 20% savings • ₱85 prev day",
-            "p2_desc": "Balanced Allowance: ₱1,000 budget / 5 days • ₱40 fare • ₱25 load • 15% savings • ₱110 prev day",
-            "p3_desc": "Heavy Fare/Load Day: ₱1,200 budget / 4 days • ₱70 fare • ₱50 load • 10% savings • ₱160 prev day",
-            "sec4_title": "Prediction History (MySQL)",
-            "sec4_note": "Saved predictions from juanbaon_db (prediction_history).",
-            "refresh_hist_btn": "↻ Refresh History",
-        },
+I18N = {
+    "tl": {
+        "brand": "JuanBaon",
+        "nav_label": "NAVIGATION",
+        "hero_l1": "Predict Your Daily",
+        "hero_l2": "Allowance",
+        "hero_sub": f"Tinatayang pang-araw na gastos base sa baon, pamasahe, load, target na ipon, at gastos kahapon ({len(DATASET)} rows: {len(TRAIN_DATA)} train, {len(TEST_DATA)} test).",
+        "how_btn": "? How It Works",
+        "how_title": "Paano Gumagana ang JuanBaon",
+        "how_s1_t": "1. Kinakalkula Muna ang Ipon at Fixed Costs",
+        "how_s1_d": "Ibinabawas muna ang Target na Ipon (%) sa kabuuang baon, hinahati sa bilang ng araw, at inuuna ang pamasahe at school/data load.",
+        "how_s2_t": "2. Pinagsasama ang Rule Engine at Machine Learning",
+        "how_s2_d": "Ang Custom Algorithm ay sumusunod sa budget logic, habang ang ML Model (Gradient Descent) ay natututo sa 3,200 training records.",
+        "how_s3_t": "3. Hybrid Prediction at History",
+        "how_s3_d": "Ang Hybrid Core (35% Custom + 65% ML) ang pangunahing rekomendasyon, at bawat prediction ay awtomatikong sine-save sa History tab.",
+        "how_close": "Isara",
+        "lang_btn": "⇄ English",
+        "mode_light": "☀ Light Mode",
+        "mode_dark": "☾ Dark Mode",
+        "tab_pred": "① Predictor",
+        "tab_sim": "② Presets",
+        "tab_hist": "③ History",
+        "sec1_title": "Input Parameters & Daily Forecast",
+        "sec1_step": "Palitan ang mga numero sa ibaba at i-click ang 'Predict Daily Expense'.",
+        "total": "Kabuuang Baon / Budget (₱)",
+        "days": "Ilang Araw Pagkakasyahin",
+        "fare": "Pamasahe Balikan / Araw (₱)",
+        "load": "School / Data Load / Araw (₱)",
+        "sav": "Target na Ipon (%)",
+        "prev": "Gastos Kahapon (₱)",
+        "predict_btn": "▶ Predict Daily Expense",
+        "guide": lambda r: f"Daily Budget: ₱{r['daily_budget']:.2f}   •   Fixed: ₱{r['fare'] + r['school_load']:.2f}",
+        "status_ready": "Handa na para i-test ang daily allowance prediction.",
+        "status_done": "Na-update na ang prediction at na-save sa history.",
+        "status_err": "Pakilagay ay valid numbers sa lahat ng fields.",
+        "c1_badge": "◆ RULE ENGINE",
+        "c1_title": "Custom Algorithm",
+        "c1_sub": "Budget, ipon, at kahapon logic",
+        "c2_badge": "▲ ML MODEL",
+        "c2_title": "ML Model",
+        "c2_sub": "Gradient descent (3,200 train)",
+        "c3_badge": "★ HYBRID CORE",
+        "c3_title": "Hybrid Prediction",
+        "c3_sub": "35% Custom + 65% ML blend",
+        "sec3_title": "Quick Demo Presets",
+        "sec3_note": "Pindutin ang preset para awtomatikong malagyan ng sample values ang Predictor at makita agad ang resulta.",
+        "p1_btn": "▸ Preset A",
+        "p2_btn": "▸ Preset B",
+        "p3_btn": "▸ Preset C",
+        "p1_desc": "Tipid School Day: ₱800 baon / 5 araw • ₱20 pamasahe • ₱15 load • 20% ipon • ₱85 kahapon",
+        "p2_desc": "Sakto Baon: ₱1,000 baon / 5 araw • ₱40 pamasahe • ₱25 load • 15% ipon • ₱110 kahapon",
+        "p3_desc": "Mabigat na Pamasahe/Load: ₱1,200 baon / 4 araw • ₱70 pamasahe • ₱50 load • 10% ipon • ₱160 kahapon",
+        "sec4_title": "Prediction History",
+        "sec4_note": "Mga naka-save na prediction mula sa history database.",
+        "refresh_hist_btn": "↻ Refresh History",
+    },
+    "en": {
+        "brand": "JuanBaon",
+        "nav_label": "NAVIGATION",
+        "hero_l1": "Predict Your Daily",
+        "hero_l2": "Allowance",
+        "hero_sub": f"Estimates daily spending from budget, fare, load, savings goal, and previous spend ({len(DATASET)} rows: {len(TRAIN_DATA)} train, {len(TEST_DATA)} test).",
+        "how_btn": "? How It Works",
+        "how_title": "How JuanBaon Works",
+        "how_s1_t": "1. Deducts Target Savings & Fixed Costs First",
+        "how_s1_d": "Subtracts Target Savings (%) from total budget, divides across days, and prioritizes daily fare and school/data load.",
+        "how_s2_t": "2. Combines Rule Engine & Machine Learning",
+        "how_s2_d": "The Custom Algorithm enforces budget rules while the ML Model (Gradient Descent) learns patterns from 3,200 training records.",
+        "how_s3_t": "3. Hybrid Forecast & History",
+        "how_s3_d": "The Hybrid Core (35% Custom + 65% ML) gives the main daily spending estimate and automatically saves every run to History.",
+        "how_close": "Close",
+        "lang_btn": "⇄ Tagalog",
+        "mode_light": "☀ Light Mode",
+        "mode_dark": "☾ Dark Mode",
+        "tab_pred": "① Predictor",
+        "tab_sim": "② Presets",
+        "tab_hist": "③ History",
+        "sec1_title": "Input Parameters & Daily Forecast",
+        "sec1_step": "Adjust the values below and click 'Predict Daily Expense'.",
+        "total": "Total Budget / Allowance (₱)",
+        "days": "Number of Days",
+        "fare": "Round-Trip Fare / Day (₱)",
+        "load": "School / Data Load / Day (₱)",
+        "sav": "Target Savings (%)",
+        "prev": "Previous Day Spent (₱)",
+        "predict_btn": "▶ Predict Daily Expense",
+        "guide": lambda r: f"Daily Budget: ₱{r['daily_budget']:.2f}   •   Fixed: ₱{r['fare'] + r['school_load']:.2f}",
+        "status_ready": "Ready to test daily allowance prediction.",
+        "status_done": "Prediction updated and saved to history.",
+        "status_err": "Please enter valid numbers in all fields.",
+        "c1_badge": "◆ RULE ENGINE",
+        "c1_title": "Custom Algorithm",
+        "c1_sub": "Budget, savings, and prior spend logic",
+        "c2_badge": "▲ ML MODEL",
+        "c2_title": "ML Model",
+        "c2_sub": "Gradient descent (3,200 train)",
+        "c3_badge": "★ HYBRID CORE",
+        "c3_title": "Hybrid Prediction",
+        "c3_sub": "35% Custom + 65% ML blend",
+        "sec3_title": "Quick Demo Presets",
+        "sec3_note": "Click a preset to load realistic sample values into the Predictor and compute right away.",
+        "p1_btn": "▸ Preset A",
+        "p2_btn": "▸ Preset B",
+        "p3_btn": "▸ Preset C",
+        "p1_desc": "Frugal School Day: ₱800 budget / 5 days • ₱20 fare • ₱15 load • 20% savings • ₱85 prev day",
+        "p2_desc": "Balanced Allowance: ₱1,000 budget / 5 days • ₱40 fare • ₱25 load • 15% savings • ₱110 prev day",
+        "p3_desc": "Heavy Fare/Load Day: ₱1,200 budget / 4 days • ₱70 fare • ₱50 load • 10% savings • ₱160 prev day",
+        "sec4_title": "Prediction History",
+        "sec4_note": "Saved predictions from history database.",
+        "refresh_hist_btn": "↻ Refresh History",
+    },
+}
+
+
+def _get_palette():
+    if STATE["dark"]:
+        return {
+            "page_bg": "#120B2E", "hero_bg": "#1B1147", "hero_border": "#7C3AED",
+            "card_bg": "#170F3B", "card_border": "#5B21B6", "strip_bg": "#120B2E",
+            "sub_bg": "#1E144D", "sub_border": "#6D28D9", "hyb_bg": "#24175E",
+            "hyb_border": "#22D3EE", "badge_bg": "#2E1C75", "nav_bg": "#26185C",
+            "active_bg": "#7C3AED", "cta_bg": "#F59E0B", "cta_fg": "#0F172A",
+            "text_main": "#F8FAFC", "text_sub": "#C4B5FD", "accent": "#22D3EE", "gold": "#FBBF24",
+        }
+    return {
+        "page_bg": "#F3E8FF", "hero_bg": "#E9D5FF", "hero_border": "#7C3AED",
+        "card_bg": "#FAF5FF", "card_border": "#C084FC", "strip_bg": "#F3E8FF",
+        "sub_bg": "#FFFFFF", "sub_border": "#A855F7", "hyb_bg": "#EDE9FE",
+        "hyb_border": "#0891B2", "badge_bg": "#E9D5FF", "nav_bg": "#DDD6FE",
+        "active_bg": "#6D28D9", "cta_bg": "#D97706", "cta_fg": "#FFFFFF",
+        "text_main": "#1E1B4B", "text_sub": "#4C1D95", "accent": "#0E7490", "gold": "#B45309",
     }
 
-    @ui.page("/", title="JuanBaon")
+
+@ui.page("/", title="JuanBaon")
 def index_page():
     ui.add_head_html("""
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Playfair+Display:ital,wght@0,700;1,600;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
     <style>
-        body, .q-field, .q-table {
-            margin: 0;
-            font-family: "Plus Jakarta Sans", "Segoe UI", sans-serif !important;
-            transition: background-color 0.25s ease, color 0.25s ease;
+    body, .q-field, .q-table {
+        margin: 0;
+        font-family: "Plus Jakarta Sans", "Segoe UI", sans-serif !important;
+        transition: background-color 0.25s ease, color 0.25s ease;
+    }
+    .font-head {
+        font-family: "Space Grotesk", "Trebuchet MS", sans-serif !important;
+        letter-spacing: -0.02em;
+    }
+    .font-serif-note {
+        font-family: "Playfair Display", Georgia, serif !important;
+        font-style: italic;
+    }
+    .font-mono-num, .font-mono-num input {
+        font-family: "JetBrains Mono", Consolas, monospace !important;
+        font-variant-numeric: tabular-nums;
+    }
+    .ui-btn {
+        border-radius: 12px !important;
+        transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease, background-color 0.2s ease !important;
+    }
+    .ui-btn:hover {
+        transform: translateY(-2px) !important;
+        box-shadow: 0 8px 20px rgba(34, 211, 238, 0.25) !important;
+        filter: brightness(1.08);
+    }
+    .tab-panel {
+        animation: tabGlideIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+        will-change: transform, opacity;
+    }
+    @keyframes tabGlideIn {
+        0% {
+            opacity: 0;
+            transform: translateX(18px) translateY(6px) scale(0.99);
         }
-        .font-head {
-            font-family: "Space Grotesk", "Trebuchet MS", sans-serif !important;
-            letter-spacing: -0.02em;
+        65% {
+            opacity: 1;
         }
-        .font-serif-note {
-            font-family: "Playfair Display", Georgia, serif !important;
-            font-style: italic;
+        100% {
+            opacity: 1;
+            transform: translateX(0) translateY(0) scale(1);
         }
-        .font-mono-num, .font-mono-num input {
-            font-family: "JetBrains Mono", Consolas, monospace !important;
-            font-variant-numeric: tabular-nums;
-        }
-        .ui-btn {
-            border-radius: 12px !important;
-            transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease, background-color 0.2s ease !important;
-        }
-        .ui-btn:hover {
-            transform: translateY(-2px) !important;
-            box-shadow: 0 8px 20px rgba(34, 211, 238, 0.25) !important;
-            filter: brightness(1.08);
-        }
-        .tab-panel {
-            animation: tabGlideIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
-            will-change: transform, opacity;
-        }
-        @keyframes tabGlideIn {
-            0% {
-                opacity: 0;
-                transform: translateX(18px) translateY(6px) scale(0.99);
-            }
-            65% {
-                opacity: 1;
-            }
-            100% {
-                opacity: 1;
-                transform: translateX(0) translateY(0) scale(1);
-            }
-        }
-        .showcase-card {
-            transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
-        }
-        .showcase-card:hover {
-            transform: translateY(-3px);
-        }
+    }
+    .showcase-card {
+        transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
+    }
+    .showcase-card:hover {
+        transform: translateY(-3px);
+    }
     </style>
     """)
 
-    dark_view = ui.dark_mode(True)
+    dark_view = ui.dark_mode(STATE["dark"])
 
     def tr():
-        return i18n[state["lang"]]
+        return I18N[STATE["lang"]]
 
     def pal():
-        if state["dark"]:
-            return {
-                "page_bg": "#120B2E", "hero_bg": "#1B1147", "hero_border": "#7C3AED",
-                "card_bg": "#170F3B", "card_border": "#5B21B6", "strip_bg": "#120B2E",
-                "sub_bg": "#1E144D", "sub_border": "#6D28D9", "hyb_bg": "#24175E",
-                "hyb_border": "#22D3EE", "badge_bg": "#2E1C75", "nav_bg": "#26185C",
-                "active_bg": "#7C3AED", "cta_bg": "#F59E0B", "cta_fg": "#0F172A",
-                "text_main": "#F8FAFC", "text_sub": "#C4B5FD", "accent": "#22D3EE", "gold": "#FBBF24",
-            }
-        return {
-            "page_bg": "#F3E8FF", "hero_bg": "#E9D5FF", "hero_border": "#7C3AED",
-            "card_bg": "#FAF5FF", "card_border": "#C084FC", "strip_bg": "#F3E8FF",
-            "sub_bg": "#FFFFFF", "sub_border": "#A855F7", "hyb_bg": "#EDE9FE",
-            "hyb_border": "#0891B2", "badge_bg": "#E9D5FF", "nav_bg": "#DDD6FE",
-            "active_bg": "#6D28D9", "cta_bg": "#D97706", "cta_fg": "#FFFFFF",
-            "text_main": "#1E1B4B", "text_sub": "#4C1D95", "accent": "#0E7490", "gold": "#B45309",
-        }
+        return _get_palette()
 
     # HOW IT WORKS MODAL DIALOG (TOP-RIGHT BUTTON TRIGGER)
     how_dialog = ui.dialog()
@@ -466,21 +487,21 @@ def index_page():
                         c1_badge_lbl = ui.label("").classes("font-mono-num text-[11px] font-bold px-2 py-1 rounded")
                         c1_title_lbl = ui.label("").classes("font-head text-base font-bold")
                         c1_sub_lbl = ui.label("").classes("text-xs")
-                        custom_val_lbl = ui.label(f"₱{pred_holder['data']['custom_pred']:.2f}").classes("font-mono-num text-2xl font-bold")
+                        custom_val_lbl = ui.label(f"₱{PRED_HOLDER['data']['custom_pred']:.2f}").classes("font-mono-num text-2xl font-bold")
 
                     c2_card = ui.column().classes("p-4 rounded-2xl gap-2 showcase-card")
                     with c2_card:
                         c2_badge_lbl = ui.label("").classes("font-mono-num text-[11px] font-bold px-2 py-1 rounded")
                         c2_title_lbl = ui.label("").classes("font-head text-base font-bold")
                         c2_sub_lbl = ui.label("").classes("text-xs")
-                        ml_val_lbl = ui.label(f"₱{pred_holder['data']['ml_pred']:.2f}").classes("font-mono-num text-2xl font-bold")
+                        ml_val_lbl = ui.label(f"₱{PRED_HOLDER['data']['ml_pred']:.2f}").classes("font-mono-num text-2xl font-bold")
 
                     c3_card = ui.column().classes("p-4 rounded-2xl gap-2 showcase-card")
                     with c3_card:
                         c3_badge_lbl = ui.label("").classes("font-mono-num text-[11px] font-bold px-2 py-1 rounded")
                         c3_title_lbl = ui.label("").classes("font-head text-base font-bold")
                         c3_sub_lbl = ui.label("").classes("text-xs")
-                        hybrid_val_lbl = ui.label(f"₱{pred_holder['data']['hybrid_pred']:.2f}").classes("font-mono-num text-3xl font-bold")
+                        hybrid_val_lbl = ui.label(f"₱{PRED_HOLDER['data']['hybrid_pred']:.2f}").classes("font-mono-num text-3xl font-bold")
 
             # TAB 2: PRESETS
             sim_panel = ui.column().classes("w-full p-6 rounded-2xl gap-3 tab-panel")
@@ -503,7 +524,7 @@ def index_page():
                     p3_btn = ui.button("", on_click=lambda: apply_preset(1200.0, 4, 70.0, 50.0, 10.0, 160.0)).classes("ui-btn font-head font-bold")
                     p3_desc_lbl = ui.label("").classes("text-xs")
 
-            # TAB 3: HISTORY (MYSQL)
+            # TAB 3: HISTORY
             hist_panel = ui.column().classes("w-full p-6 rounded-2xl gap-3 tab-panel")
             with hist_panel:
                 sec4_title_lbl = ui.label("").classes("font-head text-xl font-bold")
@@ -574,8 +595,8 @@ def index_page():
     def apply_ui(status_msg: str | None = None, animate_tab: bool = False):
         d = tr()
         p = pal()
-        r_now = pred_holder["data"]
-        dark_view.value = state["dark"]
+        r_now = PRED_HOLDER["data"]
+        dark_view.value = STATE["dark"]
         ui.query("body").style(f"background-color: {p['page_bg']}; color: {p['text_main']};")
 
         panel_map = {
@@ -583,12 +604,12 @@ def index_page():
             "presets": sim_panel,
             "history": hist_panel,
         }
-        target_panel = panel_map.get(state["tab"], pred_panel)
+        target_panel = panel_map.get(STATE["tab"], pred_panel)
         if animate_tab:
             trigger_tab_anim(target_panel)
         else:
             for key_p, pnl in panel_map.items():
-                pnl.visible = state["tab"] == key_p
+                pnl.visible = STATE["tab"] == key_p
 
         side_box.style(f"background-color: {p['hero_bg']}; border: 1.5px solid {p['hero_border']};")
         hero_box.style(f"background-color: {p['hero_bg']}; border: 1.5px solid {p['hero_border']};")
@@ -637,14 +658,14 @@ def index_page():
             (tab_sim_btn, "presets"),
             (tab_hist_btn, "history"),
         ):
-            is_act = state["tab"] == key_c
+            is_act = STATE["tab"] == key_c
             bg_c = p["active_bg"] if is_act else p["nav_bg"]
-            fg_c = "#FFFFFF" if (state["dark"] or is_act) else p["text_main"]
+            fg_c = "#FFFFFF" if (STATE["dark"] or is_act) else p["text_main"]
             border_c = p["accent"] if is_act else p["sub_border"]
             btn_c.style(f"background-color: {bg_c} !important; color: {fg_c} !important; border: 1px solid {border_c};")
 
-        toggle_fg = "#FFFFFF" if state["dark"] else p["text_main"]
-        mode_btn.text = d["mode_light"] if state["dark"] else d["mode_dark"]
+        toggle_fg = "#FFFFFF" if STATE["dark"] else p["text_main"]
+        mode_btn.text = d["mode_light"] if STATE["dark"] else d["mode_dark"]
         mode_btn.style(f"background-color: {p['nav_bg']} !important; color: {toggle_fg} !important;")
 
         lang_btn.text = d["lang_btn"]
@@ -731,17 +752,17 @@ def index_page():
         refresh_hist_btn.style(f"background-color: {p['active_bg']} !important; color: #FFFFFF !important;")
 
     def set_tab(name: str):
-        state["tab"] = name
+        STATE["tab"] = name
         if name == "history":
             refresh_history_ui()
         apply_ui(animate_tab=True)
 
     def toggle_lang():
-        state["lang"] = "en" if state["lang"] == "tl" else "tl"
+        STATE["lang"] = "en" if STATE["lang"] == "tl" else "tl"
         apply_ui()
 
     def toggle_mode():
-        state["dark"] = not state["dark"]
+        STATE["dark"] = not STATE["dark"]
         apply_ui()
 
     def on_predict():
@@ -758,7 +779,7 @@ def index_page():
             apply_ui(status_msg=d["status_err"])
             return
 
-        pred_holder["data"] = res
+        PRED_HOLDER["data"] = res
         try:
             save_prediction({
                 "total_budget": tot_val,
@@ -773,7 +794,7 @@ def index_page():
             })
             refresh_history_ui()
         except Exception as e:
-            ui.notify(f"MySQL save warning: {e}", type="warning")
+            ui.notify(f"History save warning: {e}", type="warning")
 
         apply_ui(status_msg=d["status_done"])
 
@@ -784,15 +805,18 @@ def index_page():
         load_in.value = str(load)
         sav_in.value = str(sav)
         prev_in.value = str(prev)
-        state["tab"] = "predictor"
+        STATE["tab"] = "predictor"
         on_predict()
         trigger_tab_anim(pred_panel)
 
     apply_ui()
     refresh_history_ui()
 
-port = int(os.environ.get("PORT", 8555))
-ui.run(host="0.0.0.0", port=port, reload=False, show=False)
+
+def run_nicegui_app():
+    port = int(os.environ.get("PORT", 8555))
+    ui.run(host="0.0.0.0", port=port, reload=False, show=False)
+
 
 def main():
     print(f"Dataset rows: {len(DATASET)} | Train: {len(TRAIN_DATA)} | Test: {len(TEST_DATA)}")
