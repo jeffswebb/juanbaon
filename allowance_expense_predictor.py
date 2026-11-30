@@ -330,12 +330,12 @@ I18N = {
         "alert_tight": lambda r: f"SAKTO LANG ANG BAON: ₱{r['est_food']:.2f}/araw lang ang natitira sa pagkain—sundin ang tipid tips sa ibaba para umabot sa huling araw ng pasok.",
         "alert_over": lambda r: f"BABALA SA BUDGET: Lagpas ng ₱{abs(r['remaining_vs_budget']):.2f}/araw ang tinatayang gastos—bawasan ang meryenda o dagdag gastos.",
         "alert_high_fixed": lambda r: f"KULANG SA FIXED COST: Mas malaki ang pamasahe + load (₱{r['fixed_daily']:.2f}) kaysa daily budget (₱{r['daily_budget']:.2f})—mag-weekly load promo o tipirin ang biyahe.",
-        "bd_title": "Hati ng Pang-araw-araw na Baon (Daily Allocation)",
+        "bd_title": "Hati ng Pang-araw-araw na Baon",
         "bd_fare": lambda r: f"Pamasahe: ₱{r['fare']:.2f}",
         "bd_load": lambda r: f"Load: ₱{r['school_load']:.2f}",
         "bd_food": lambda r: f"Safe Food / Needs: ₱{r['est_food']:.2f}",
         "bd_proj": lambda r: f"Est. {r['days']}d Spend: ₱{r['projected_period_spend']:.2f}",
-        "tips_title": "Smart Tipid Tips Para Mapagkasya ang Baon",
+        "tips_title": "Smart Tipid Tips",
         "c1_badge": "◆ BUDGET RULE",
         "c1_title": "Rule-Based Limit",
         "c1_sub": "Safe daily cap sa mga araw ng pasok",
@@ -409,7 +409,7 @@ I18N = {
         "bd_load": lambda r: f"Load: ₱{r['school_load']:.2f}",
         "bd_food": lambda r: f"Safe Food / Needs: ₱{r['est_food']:.2f}",
         "bd_proj": lambda r: f"Est. {r['days']}d Spend: ₱{r['projected_period_spend']:.2f}",
-        "tips_title": "Smart Money-Saving Tips for Your School Week",
+        "tips_title": "Smart Money-Saving Tips",
         "c1_badge": "◆ BUDGET RULE",
         "c1_title": "Rule-Based Limit",
         "c1_sub": "Safe daily cap across school days",
@@ -489,6 +489,10 @@ def index_page():
         box-shadow: 0 8px 20px rgba(34, 211, 238, 0.25) !important;
         filter: brightness(1.08);
     }
+    .side-rail {
+        transition: width 0.34s cubic-bezier(0.22, 1, 0.36, 1), padding 0.34s cubic-bezier(0.22, 1, 0.36, 1), gap 0.34s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease, border-color 0.25s ease;
+        overflow: hidden;
+    }
     .tab-panel {
         animation: tabGlideIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
         will-change: transform, opacity;
@@ -563,7 +567,7 @@ def index_page():
     shell = ui.row().classes("w-full max-w-[1060px] mx-auto items-start gap-2 sm:gap-4 flex-nowrap")
 
     with shell:
-        side_box = ui.column().classes("w-[56px] shrink-0 p-1.5 rounded-2xl gap-2 items-center")
+        side_box = ui.column().classes("side-rail w-[56px] shrink-0 p-1.5 rounded-2xl gap-2 items-center")
         with side_box:
             nav_top_row = ui.row().classes("w-full items-center justify-center gap-1")
             with nav_top_row:
@@ -611,23 +615,27 @@ def index_page():
                         retrain_btn = ui.button("", on_click=lambda: on_retrain_model()).classes("ui-btn font-head text-xs font-bold px-3 py-2")
                     guide_lbl = ui.label("").classes("font-mono-num text-xs sm:text-sm font-bold")
 
-                alert_box = ui.row().classes("w-full p-3 rounded-xl items-center gap-2")
-                with alert_box:
-                    alert_lbl = ui.label("").classes("text-xs font-bold")
+                # Organized dashboard: Left = Alert + Daily Breakdown | Right = Smart Tipid Tips
+                with ui.grid(columns=1).classes("w-full md:grid-cols-2 gap-3 sm:gap-4 items-stretch"):
+                    left_dash_col = ui.column().classes("w-full gap-3")
+                    with left_dash_col:
+                        alert_box = ui.row().classes("w-full p-3 rounded-xl items-center gap-2")
+                        with alert_box:
+                            alert_lbl = ui.label("").classes("text-xs font-bold")
 
-                breakdown_box = ui.column().classes("w-full p-3 rounded-xl gap-2")
-                with breakdown_box:
-                    bd_title_lbl = ui.label("").classes("font-head text-xs font-bold uppercase tracking-wider")
-                    with ui.row().classes("w-full items-center justify-between gap-2 flex-wrap font-mono-num text-xs font-bold"):
-                        bd_fare_lbl = ui.label("")
-                        bd_load_lbl = ui.label("")
-                        bd_food_lbl = ui.label("")
-                        bd_proj_lbl = ui.label("")
+                        breakdown_box = ui.column().classes("w-full p-3.5 rounded-xl gap-2 flex-1")
+                        with breakdown_box:
+                            bd_title_lbl = ui.label("").classes("font-head text-xs font-bold uppercase tracking-wider")
+                            with ui.grid(columns=2).classes("w-full gap-2 font-mono-num text-xs font-bold"):
+                                bd_fare_lbl = ui.label("")
+                                bd_load_lbl = ui.label("")
+                                bd_food_lbl = ui.label("")
+                                bd_proj_lbl = ui.label("")
 
-                tips_box = ui.column().classes("w-full p-3 sm:p-4 rounded-xl gap-2")
-                with tips_box:
-                    tips_title_lbl = ui.label("").classes("font-head text-sm font-bold")
-                    tips_list_col = ui.column().classes("w-full gap-1")
+                    tips_box = ui.column().classes("w-full p-3.5 sm:p-4 rounded-xl gap-2")
+                    with tips_box:
+                        tips_title_lbl = ui.label("").classes("font-head text-sm font-bold")
+                        tips_list_col = ui.column().classes("w-full gap-1.5")
 
                 with ui.grid(columns=3).classes("w-full gap-2 sm:gap-4"):
                     c1_card = ui.column().classes("p-3 sm:p-4 rounded-2xl gap-1.5 sm:gap-2 showcase-card")
@@ -805,11 +813,11 @@ def index_page():
 
         collapsed = bool(STATE["nav_collapsed"])
         side_box.classes(
-            remove="w-[56px] w-[190px] sm:w-[225px] p-1.5 sm:p-5 gap-2 sm:gap-3 items-center items-stretch",
+            remove="w-[56px] w-[195px] sm:w-[225px] p-1.5 sm:p-5 gap-2 sm:gap-3 items-center items-stretch",
             add=(
                 "w-[56px] p-1.5 gap-2 items-center"
                 if collapsed
-                else "w-[190px] sm:w-[225px] p-3 sm:p-5 gap-2.5 sm:gap-3 items-stretch"
+                else "w-[195px] sm:w-[225px] p-3 sm:p-5 gap-2.5 sm:gap-3 items-stretch"
             ),
         )
         side_box.style(f"background-color: {p['hero_bg']}; border: 1.5px solid {p['hero_border']};")
@@ -874,7 +882,7 @@ def index_page():
         tips_list_col.clear()
         with tips_list_col:
             for tip_line in build_tipid_advice(r_now, STATE["lang"]):
-                ui.label(tip_line).classes("text-xs").style(f"color: {p['text_main']};")
+                ui.label(tip_line).classes("text-xs leading-relaxed").style(f"color: {p['text_main']};")
 
         how_card.style(f"background-color: {p['card_bg']}; border: 1.5px solid {p['hero_border']}; color: {p['text_main']};")
         for hbox in (how_box_1, how_box_2, how_box_3):
