@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Evaluator Print Sheet - Daily Allowance &amp; Expense Predictor</title>
+  <style>
+    body { font-family: "Times New Roman", Georgia, serif; margin: 36px; color: #111; }
+    h1 { font-size: 20px; margin-bottom: 4px; }
+    p.meta { font-size: 13px; color: #444; margin-top: 0; }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 14px; }
+    th, td { border: 1px solid #222; padding: 8px 10px; text-align: left; }
+    .rubric td { height: 34px; }
+    .sign-grid { display: flex; gap: 40px; margin-top: 44px; }
+    .sign-box { flex: 1; border-top: 1px solid #222; padding-top: 6px; font-size: 13px; }
+    @media print { .no-print { display: none; } }
+  </style>
+</head>
+<body>
+  <button class="no-print" onclick="window.print()">Print Sheet</button>
+  <h1>Daily Allowance &amp; Expense Prediction System &mdash; Evaluator Sheet</h1>
+  <p class="meta">Dataset rows: 4000 (Train: 3200, Test: 800)</p>
+  <table>
+    <thead>
+      <tr><th>Approach</th><th>MAE</th><th>RMSE</th><th>R&sup2;</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Custom Rule Algorithm</td><td>&#8369;14.71</td><td>&#8369;18.86</td><td>0.9824</td></tr><tr><td>ML Gradient Descent</td><td>&#8369;27.12</td><td>&#8369;34.42</td><td>0.9413</td></tr><tr><td>Hybrid (35% Custom + 65% ML)</td><td>&#8369;18.90</td><td>&#8369;24.08</td><td>0.9712</td></tr>
+    </tbody>
+  </table>
+  <table class="rubric">
+    <thead>
+      <tr><th>Evaluation Criterion</th><th>Score (1&ndash;5)</th><th>Evaluator Remarks</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Algorithm &amp; Model Accuracy</td><td></td><td></td></tr>
+      <tr><td>Dataset &amp; Feature Design</td><td></td><td></td></tr>
+      <tr><td>User Interface &amp; Usability</td><td></td><td></td></tr>
+      <tr><td>Presentation &amp; Documentation</td><td></td><td></td></tr>
+    </tbody>
+  </table>
+  <div class="sign-grid">
+    <div class="sign-box">Evaluator Name &amp; Signature</div>
+    <div class="sign-box">Date Evaluated</div>
+  </div>
+</body>
+</html>
