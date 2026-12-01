@@ -16,44 +16,22 @@ except ImportError:
     _db_clear_all_predictions = None
 
 
-def _connect_db():
-    import mysql.connector
-
-    return mysql.connector.connect(
-        host="127.0.0.1",
-        port=3306,
-        user="root",
-        password="",
-        database="juanbaon_db",
-    )
-
-
 def delete_prediction(record_id: int):
     if callable(_db_delete_prediction):
         _db_delete_prediction(int(record_id))
         return
-    conn = _connect_db()
-    try:
-        cursor = conn.cursor()
-        cursor.execute("DELETE FROM prediction_history WHERE id = %s", (int(record_id),))
-        conn.commit()
-    finally:
-        cursor.close()
-        conn.close()
+    raise RuntimeError("delete_prediction is not available in db_history.py")
 
 
 def clear_all_predictions():
     if callable(_db_clear_all_predictions):
         _db_clear_all_predictions()
         return
-    conn = _connect_db()
-    try:
-        cursor = conn.cursor()
-        cursor.execute("DELETE FROM prediction_history")
-        conn.commit()
-    finally:
-        cursor.close()
-        conn.close()
+    rows = get_history(limit=500)
+    for row in rows:
+        rec_id = row.get("id") if isinstance(row, dict) else None
+        if rec_id is not None:
+            delete_prediction(int(rec_id))
 
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -308,6 +286,7 @@ STATE = {
     "acc_allocation_open": True,
     "acc_tips_open": True,
     "acc_limits_open": True,
+    "session_computed_count": 0,
 }
 PRED_HOLDER = {"data": compute_single_prediction(1000.0, 5, 40.0, 20.0)}
 
@@ -487,6 +466,12 @@ def _get_palette():
 
 @ui.page("/", title="JuanBaon")
 def index_page():
+    STATE["session_computed_count"] = 0
+    try:
+        clear_all_predictions()
+    except Exception:
+        pass
+
     ui.add_head_html("""
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -544,52 +529,29 @@ def index_page():
     .acc-chevron-collapsed {
         transform: rotate(-90deg);
     }
-    .rail-placeholder {
-        width: 64px;
-        min-width: 64px;
-        height: 170px;
-        flex: 0 0 64px;
-    }
+    /* Sticky rail scrolls naturally with the page without covering the title card */
     .tab-rail {
-        position: fixed;
-        top: 164px;
-        left: 10px;
-        z-index: 9998;
-        width: 64px;
-        min-width: 64px;
-        transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1), padding 0.24s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+        position: sticky;
+        top: 16px;
+        align-self: flex-start;
+        flex: 0 0 68px;
+        width: 68px;
+        min-width: 68px;
+        z-index: 20;
+        transition: flex-basis 0.24s cubic-bezier(0.22, 1, 0.36, 1), width 0.24s cubic-bezier(0.22, 1, 0.36, 1), min-width 0.24s cubic-bezier(0.22, 1, 0.36, 1), padding 0.24s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
         overflow: hidden;
     }
-    @media (min-width: 640px) {
-        .tab-rail {
-            top: 182px;
-            left: 24px;
-        }
-    }
     .tab-rail-expanded {
-        width: 220px;
-        min-width: 220px;
-        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72) !important;
+        flex: 0 0 210px;
+        width: 210px;
+        min-width: 210px;
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45) !important;
     }
     @media (min-width: 640px) {
         .tab-rail-expanded {
-            width: 244px;
-            min-width: 244px;
-        }
-    }
-    .dashboard-backdrop {
-        position: fixed;
-        top: 152px;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        z-index: 9990;
-        background: rgba(10, 6, 26, 0.45);
-        backdrop-filter: blur(2px);
-    }
-    @media (min-width: 640px) {
-        .dashboard-backdrop {
-            top: 170px;
+            flex: 0 0 232px;
+            width: 232px;
+            min-width: 232px;
         }
     }
     .tab-panel {
@@ -663,12 +625,10 @@ def index_page():
                 actual_cancel_btn = ui.button("", on_click=actual_dialog.close).classes("ui-btn font-head font-bold px-3 py-1")
                 actual_save_btn = ui.button("", on_click=lambda: submit_actual_spent()).classes("ui-btn font-head font-bold px-4 py-1")
 
-    backdrop_layer = ui.element("div").classes("dashboard-backdrop").on("click", lambda: toggle_nav())
-
     outer_wrap = ui.column().classes("w-full max-w-full px-2 sm:px-6 py-2 sm:py-4 gap-3 sm:gap-4")
 
     with outer_wrap:
-        title_card = ui.column().classes("w-full p-3.5 sm:p-5 rounded-2xl gap-1 relative").style("z-index: 9995;")
+        title_card = ui.column().classes("w-full p-3.5 sm:p-5 rounded-2xl gap-1")
         with title_card:
             with ui.row().classes("w-full items-center justify-between gap-2 flex-wrap"):
                 with ui.row().classes("items-baseline gap-2 flex-wrap"):
@@ -684,8 +644,6 @@ def index_page():
         shell = ui.row().classes("w-full max-w-full items-start gap-2 sm:gap-4 flex-nowrap")
 
         with shell:
-            ui.element("div").classes("rail-placeholder")
-
             side_box = ui.column().classes("tab-rail p-1.5 rounded-2xl gap-2 items-center")
             with side_box:
                 nav_top_row = ui.row().classes("w-full items-center justify-center gap-1")
@@ -840,6 +798,7 @@ def index_page():
                     def handle_delete_all():
                         try:
                             clear_all_predictions()
+                            STATE["session_computed_count"] = 0
                             ui.notify("Deleted all history records", type="positive")
                             refresh_history_ui()
                         except Exception as e:
@@ -884,6 +843,12 @@ def index_page():
 
     def refresh_history_ui():
         d = tr()
+        if STATE["session_computed_count"] <= 0:
+            history_table.rows = []
+            history_table.update()
+            mae_lbl.text = d["mae_empty"]
+            return
+
         try:
             rows = get_history(limit=50)
             formatted_rows = []
@@ -970,7 +935,6 @@ def index_page():
             hist_panel.visible = not is_pred
 
         expanded = bool(STATE["nav_expanded"])
-        backdrop_layer.visible = expanded
         if expanded:
             side_box.classes(remove="p-1.5 items-center", add="tab-rail-expanded p-3.5 sm:p-4 items-stretch")
         else:
@@ -1000,7 +964,7 @@ def index_page():
         side_pred_btn.style(pred_active_style if is_pred else pred_inactive_style)
         side_hist_btn.style(hist_active_style if not is_pred else hist_inactive_style)
 
-        title_card.style(f"background-color: {p['hero_bg']}; border: 1.5px solid {p['hero_border']}; z-index: 9995;")
+        title_card.style(f"background-color: {p['hero_bg']}; border: 1.5px solid {p['hero_border']};")
         pred_panel.style(f"background-color: {p['card_bg']}; border: 1px solid {p['card_border']};")
         hist_panel.style(f"background-color: {p['card_bg']}; border: 1px solid {p['card_border']};")
         strip_box.style(f"background-color: {p['strip_bg']}; border: 1px solid {p['sub_border']};")
@@ -1221,6 +1185,7 @@ def index_page():
                 "ml_pred": res["ml_pred"],
                 "hybrid_pred": res["hybrid_pred"],
             })
+            STATE["session_computed_count"] += 1
             refresh_history_ui()
         except Exception as e:
             ui.notify(f"History save warning: {e}", type="warning")
