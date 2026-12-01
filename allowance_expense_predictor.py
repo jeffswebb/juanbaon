@@ -10,23 +10,46 @@ try:
 except ImportError:
     _db_delete_prediction = None
 
+try:
+    from db_history import clear_all_predictions as _db_clear_all_predictions
+except ImportError:
+    _db_clear_all_predictions = None
 
-def delete_prediction(record_id: int):
-    if callable(_db_delete_prediction):
-        _db_delete_prediction(int(record_id))
-        return
+
+def _connect_db():
     import mysql.connector
 
-    conn = mysql.connector.connect(
+    return mysql.connector.connect(
         host="127.0.0.1",
         port=3306,
         user="root",
         password="",
         database="juanbaon_db",
     )
+
+
+def delete_prediction(record_id: int):
+    if callable(_db_delete_prediction):
+        _db_delete_prediction(int(record_id))
+        return
+    conn = _connect_db()
     try:
         cursor = conn.cursor()
         cursor.execute("DELETE FROM prediction_history WHERE id = %s", (int(record_id),))
+        conn.commit()
+    finally:
+        cursor.close()
+        conn.close()
+
+
+def clear_all_predictions():
+    if callable(_db_clear_all_predictions):
+        _db_clear_all_predictions()
+        return
+    conn = _connect_db()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM prediction_history")
         conn.commit()
     finally:
         cursor.close()
@@ -292,8 +315,6 @@ I18N = {
     "tl": {
         "brand": "JuanBaon",
         "brand_sign": "JB",
-        "nav_label": "EXPANDED TAB",
-        "nav_note": "Naka-overlay ang tab sa ibabaw ng Compute Dashboard.",
         "collapse_btn": "«",
         "expand_btn": "»",
         "hero_l1": "Smart Weekly Baon",
@@ -314,6 +335,8 @@ I18N = {
         "mode_dark_sign": "☾",
         "tab_pred": "① Budget & Tips",
         "tab_hist": "② History",
+        "tab_pred_mini": "① Budget",
+        "tab_hist_mini": "② History",
         "sec1_title": "Weekly Baon & School Days Planner",
         "sec1_step": "Ilagay ang iyong baon sa isang linggo at araw ng pasok, tapos i-click ang 'Compute Budget & Tips'.",
         "total": "Kabuuang Baon sa Isang Linggo (₱)",
@@ -329,7 +352,7 @@ I18N = {
         "guide": lambda r: f"Daily Budget: ₱{r['daily_budget']:.2f}   •   Fixed (Pamasahe+Load): ₱{r['fixed_daily']:.2f}",
         "status_ready": "Handa na para planuhin ang iyong weekly baon at makatipid.",
         "status_done": "Na-compute na ang daily budget plan, tipid tips, at na-save sa history.",
-        "status_retrained": "Na-retrain ang ML model at na-save sa model_weights_nosavings.json.",
+        "status_retrained": "Na-retrain ang ML model at na-update ang current compute view.",
         "status_err": "Pakilagay ay valid numbers sa lahat ng fields.",
         "alert_safe": lambda r: f"PASOK SA WEEKLY BAON: May ₱{r['remaining_vs_budget']:.2f}/araw buffer ka pa at tinatayang ₱{r['estimated_week_leftover']:.2f} ang matitipid sa {r['days']} araw.",
         "alert_tight": lambda r: f"SAKTO LANG ANG BAON: ₱{r['est_food']:.2f}/araw lang ang natitira sa pagkain—sundin ang tipid tips sa ibaba para umabot sa huling araw ng pasok.",
@@ -352,8 +375,9 @@ I18N = {
         "c3_title": "Recommended Daily Spend",
         "c3_sub": "Pinakamainam na limit kada araw",
         "sec4_title": "Saved Budget Plans & Actual Spent Tracker",
-        "sec4_note": "I-log ang totoong nagastos (Actual Spent) pagkatapos ng klase upang makita kung nasunod ang budget plan.",
+        "sec4_note": "Mga na-compute na budget plans lang ang nakalagay dito. I-log ang Actual Spent pagkatapos ng klase upang makita kung nasunod ang plan.",
         "refresh_hist_btn": "↻ Refresh History",
+        "delete_all_btn": "🗑 Delete All",
         "mae_empty": "MAE (Mean Abs. Error): Wala pang na-log na Actual Spent.",
         "mae_val": lambda mae, cnt: f"MAE (Mean Abs. Error): ₱{mae:.2f}  ({cnt} logged record/s)",
         "actual_modal_title": "I-log ang Actual Spent",
@@ -364,8 +388,6 @@ I18N = {
     "en": {
         "brand": "JuanBaon",
         "brand_sign": "JB",
-        "nav_label": "EXPANDED TAB",
-        "nav_note": "Tab is overlaid on top of the Compute Dashboard.",
         "collapse_btn": "«",
         "expand_btn": "»",
         "hero_l1": "Smart Weekly Baon",
@@ -386,6 +408,8 @@ I18N = {
         "mode_dark_sign": "☾",
         "tab_pred": "① Budget & Tips",
         "tab_hist": "② History",
+        "tab_pred_mini": "① Budget",
+        "tab_hist_mini": "② History",
         "sec1_title": "Weekly Baon & School Days Planner",
         "sec1_step": "Enter your weekly allowance and school days, then click 'Compute Budget & Tips'.",
         "total": "Total Weekly Allowance (₱)",
@@ -401,7 +425,7 @@ I18N = {
         "guide": lambda r: f"Daily Budget: ₱{r['daily_budget']:.2f}   •   Fixed (Fare+Load): ₱{r['fixed_daily']:.2f}",
         "status_ready": "Ready to plan your weekly allowance and saving tips.",
         "status_done": "Daily budget plan and saving tips updated and saved to history.",
-        "status_retrained": "ML model retrained and cached to model_weights_nosavings.json.",
+        "status_retrained": "ML model retrained and current compute view updated.",
         "status_err": "Please enter valid numbers in all fields.",
         "alert_safe": lambda r: f"ON TRACK: You have ₱{r['remaining_vs_budget']:.2f}/day buffer and an estimated ₱{r['estimated_week_leftover']:.2f} unspent over {r['days']} school days.",
         "alert_tight": lambda r: f"TIGHT ALLOWANCE: Only ₱{r['est_food']:.2f}/day left for meals—follow the saving tips below to last all week.",
@@ -424,8 +448,9 @@ I18N = {
         "c3_title": "Recommended Daily Spend",
         "c3_sub": "Optimal daily spending cap",
         "sec4_title": "Saved Budget Plans & Actual Spent Tracker",
-        "sec4_note": "Log your Actual Spent after class to check how closely you followed your budget plan.",
+        "sec4_note": "Only computed budget plans appear here. Log your Actual Spent after class to track how closely you followed your plan.",
         "refresh_hist_btn": "↻ Refresh History",
+        "delete_all_btn": "🗑 Delete All",
         "mae_empty": "MAE (Mean Abs. Error): No Actual Spent logged yet.",
         "mae_val": lambda mae, cnt: f"MAE (Mean Abs. Error): ₱{mae:.2f}  ({cnt} logged record/s)",
         "actual_modal_title": "Log Actual Spent",
@@ -520,45 +545,52 @@ def index_page():
         transform: rotate(-90deg);
     }
     .rail-placeholder {
-        width: 56px;
-        min-width: 56px;
-        height: 112px;
-        flex: 0 0 56px;
+        width: 64px;
+        min-width: 64px;
+        height: 170px;
+        flex: 0 0 64px;
     }
     .tab-rail {
         position: fixed;
-        top: 120px;
-        left: 12px;
+        top: 164px;
+        left: 10px;
         z-index: 9998;
-        width: 56px;
-        min-width: 56px;
+        width: 64px;
+        min-width: 64px;
         transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1), padding 0.24s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
         overflow: hidden;
     }
     @media (min-width: 640px) {
         .tab-rail {
-            top: 132px;
+            top: 182px;
             left: 24px;
         }
     }
-    /* Covers/overlays the compute dashboard when maximized */
     .tab-rail-expanded {
-        width: 248px;
-        min-width: 248px;
+        width: 220px;
+        min-width: 220px;
         box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72) !important;
     }
     @media (min-width: 640px) {
         .tab-rail-expanded {
-            width: 280px;
-            min-width: 280px;
+            width: 244px;
+            min-width: 244px;
         }
     }
     .dashboard-backdrop {
         position: fixed;
-        inset: 0;
+        top: 152px;
+        left: 0;
+        right: 0;
+        bottom: 0;
         z-index: 9990;
-        background: rgba(10, 6, 26, 0.52);
+        background: rgba(10, 6, 26, 0.45);
         backdrop-filter: blur(2px);
+    }
+    @media (min-width: 640px) {
+        .dashboard-backdrop {
+            top: 170px;
+        }
     }
     .tab-panel {
         animation: tabGlideIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -631,13 +663,12 @@ def index_page():
                 actual_cancel_btn = ui.button("", on_click=actual_dialog.close).classes("ui-btn font-head font-bold px-3 py-1")
                 actual_save_btn = ui.button("", on_click=lambda: submit_actual_spent()).classes("ui-btn font-head font-bold px-4 py-1")
 
-    # Backdrop shown only when the tab rail is expanded so it visually covers the compute dashboard
     backdrop_layer = ui.element("div").classes("dashboard-backdrop").on("click", lambda: toggle_nav())
 
     outer_wrap = ui.column().classes("w-full max-w-full px-2 sm:px-6 py-2 sm:py-4 gap-3 sm:gap-4")
 
     with outer_wrap:
-        title_card = ui.column().classes("w-full p-3.5 sm:p-5 rounded-2xl gap-1")
+        title_card = ui.column().classes("w-full p-3.5 sm:p-5 rounded-2xl gap-1 relative").style("z-index: 9995;")
         with title_card:
             with ui.row().classes("w-full items-center justify-between gap-2 flex-wrap"):
                 with ui.row().classes("items-baseline gap-2 flex-wrap"):
@@ -653,7 +684,6 @@ def index_page():
         shell = ui.row().classes("w-full max-w-full items-start gap-2 sm:gap-4 flex-nowrap")
 
         with shell:
-            # Keeps the 56px slot in the row while `side_box` uses fixed positioning to overlay when expanded
             ui.element("div").classes("rail-placeholder")
 
             side_box = ui.column().classes("tab-rail p-1.5 rounded-2xl gap-2 items-center")
@@ -661,21 +691,20 @@ def index_page():
                 nav_top_row = ui.row().classes("w-full items-center justify-center gap-1")
                 with nav_top_row:
                     brand_lbl = ui.label("").classes("font-mono-num text-sm font-bold tracking-wider")
-                    toggle_nav_btn = ui.button("", on_click=lambda: toggle_nav()).classes("ui-btn font-mono-num text-xs font-bold px-2 py-0.5")
+                    toggle_nav_btn = ui.button("", on_click=lambda: toggle_nav()).classes("ui-btn font-mono-num text-xs font-bold px-1.5 py-0.5")
 
-                nav_tag_lbl = ui.label("").classes("font-mono-num text-[10px] font-bold tracking-widest")
-                nav_note_lbl = ui.label("").classes("text-xs leading-snug")
+                side_tabs_col = ui.column().classes("w-full gap-1.5 items-center")
+                with side_tabs_col:
+                    side_pred_btn = ui.button("", on_click=lambda: set_tab("predictor")).classes("ui-btn font-head text-[10px] font-bold w-full justify-center px-1 py-1.5")
+                    side_hist_btn = ui.button("", on_click=lambda: set_tab("history")).classes("ui-btn font-head text-[10px] font-bold w-full justify-center px-1 py-1.5")
+
                 ui.separator().classes("my-0.5 opacity-30")
-                lang_btn = ui.button("", on_click=lambda: toggle_lang()).classes("ui-btn font-mono-num text-[10px] font-bold w-full justify-center px-1.5 py-1.5")
+                lang_btn = ui.button("", on_click=lambda: toggle_lang()).classes("ui-btn font-mono-num text-[10px] font-bold w-full justify-center px-1 py-1.5")
 
             right_col = ui.column().classes("flex-1 min-w-0 gap-3 sm:gap-4")
             with right_col:
                 pred_panel = ui.column().classes("w-full p-4 sm:p-6 rounded-2xl gap-3 sm:gap-4 tab-panel")
                 with pred_panel:
-                    with ui.row().classes("w-full items-center gap-2"):
-                        pred_tab_pred_btn = ui.button("", on_click=lambda: set_tab("predictor")).classes("ui-btn font-head text-xs font-bold px-4 py-2")
-                        pred_tab_hist_btn = ui.button("", on_click=lambda: set_tab("history")).classes("ui-btn font-head text-xs font-bold px-4 py-2")
-
                     sec1_title_lbl = ui.label("").classes("font-head text-lg sm:text-xl font-bold")
                     sec1_step_lbl = ui.label("").classes("text-xs sm:text-sm")
 
@@ -757,17 +786,15 @@ def index_page():
 
                 hist_panel = ui.column().classes("w-full p-4 sm:p-6 rounded-2xl gap-3 tab-panel")
                 with hist_panel:
-                    with ui.row().classes("w-full items-center gap-2"):
-                        hist_tab_pred_btn = ui.button("", on_click=lambda: set_tab("predictor")).classes("ui-btn font-head text-xs font-bold px-4 py-2")
-                        hist_tab_hist_btn = ui.button("", on_click=lambda: set_tab("history")).classes("ui-btn font-head text-xs font-bold px-4 py-2")
-
                     sec4_title_lbl = ui.label("").classes("font-head text-lg sm:text-xl font-bold")
                     sec4_note_lbl = ui.label("").classes("text-xs sm:text-sm")
 
                     mae_box = ui.row().classes("w-full p-3 rounded-xl items-center justify-between gap-2 flex-wrap")
                     with mae_box:
                         mae_lbl = ui.label("").classes("font-mono-num text-xs font-bold")
-                        refresh_hist_btn = ui.button("", on_click=lambda: refresh_history_ui()).classes("ui-btn font-head text-xs font-bold px-3 py-1")
+                        with ui.row().classes("items-center gap-2"):
+                            refresh_hist_btn = ui.button("", on_click=lambda: refresh_history_ui()).classes("ui-btn font-head text-xs font-bold px-3 py-1")
+                            delete_all_btn = ui.button("", on_click=lambda: handle_delete_all()).classes("ui-btn font-head text-xs font-bold px-3 py-1")
 
                     def open_actual_dialog(row_data: dict):
                         if not isinstance(row_data, dict) or row_data.get("id") is None:
@@ -809,6 +836,14 @@ def index_page():
                             refresh_history_ui()
                         except Exception as e:
                             ui.notify(f"Delete error: {e}", type="negative")
+
+                    def handle_delete_all():
+                        try:
+                            clear_all_predictions()
+                            ui.notify("Deleted all history records", type="positive")
+                            refresh_history_ui()
+                        except Exception as e:
+                            ui.notify(f"Delete all error: {e}", type="negative")
 
                     history_columns = [
                         {"name": "id", "label": "ID", "field": "id", "align": "left"},
@@ -899,8 +934,25 @@ def index_page():
         else:
             icon_el.classes(add="acc-chevron-collapsed")
 
-    def apply_ui(status_msg: str | None = None, animate_tab: bool = False):
+    def _recalculate_current_view(retrain: bool = False) -> bool:
         global ML_WEIGHTS
+        d = tr()
+        if retrain:
+            ML_WEIGHTS = load_or_train_weights(force_retrain=True)
+        try:
+            tot_val = float((total_in.value or "").strip() or 1000.0)
+            days_val = int(float((days_in.value or "").strip() or 5))
+            fare_val = float((fare_in.value or "").strip() or 0.0)
+            load_val = float((load_in.value or "").strip() or 0.0)
+            res = compute_single_prediction(tot_val, days_val, fare_val, load_val)
+        except ValueError:
+            apply_ui(status_msg=d["status_err"])
+            return False
+
+        PRED_HOLDER["data"] = res
+        return True
+
+    def apply_ui(status_msg: str | None = None, animate_tab: bool = False):
         d = tr()
         p = pal()
         r_now = PRED_HOLDER["data"]
@@ -934,15 +986,21 @@ def index_page():
         toggle_nav_btn.text = d["collapse_btn"] if expanded else d["expand_btn"]
         toggle_nav_btn.style(f"background-color: {p['nav_bg']} !important; color: {p['accent']} !important; border: 1px solid {p['accent']};")
 
-        nav_tag_lbl.visible = expanded
-        nav_tag_lbl.text = d["nav_label"]
-        nav_tag_lbl.style(f"color: {p['accent']};")
+        side_tabs_col.classes(remove="items-center items-stretch", add="items-stretch" if expanded else "items-center")
+        side_pred_btn.text = d["tab_pred"] if expanded else d["tab_pred_mini"]
+        side_hist_btn.text = d["tab_hist"] if expanded else d["tab_hist_mini"]
+        side_pred_btn.classes(remove="justify-center justify-start px-1 px-3", add="justify-start px-3" if expanded else "justify-center px-1")
+        side_hist_btn.classes(remove="justify-center justify-start px-1 px-3", add="justify-start px-3" if expanded else "justify-center px-1")
 
-        nav_note_lbl.visible = expanded
-        nav_note_lbl.text = d["nav_note"]
-        nav_note_lbl.style(f"color: {p['text_sub']};")
+        pred_active_style = f"background-color: {p['active_bg']} !important; color: #FFFFFF !important; border: 1px solid {p['accent']};"
+        pred_inactive_style = f"background-color: {p['nav_bg']} !important; color: {'#FFFFFF' if STATE['dark'] else p['text_main']} !important; border: 1px solid {p['sub_border']};"
+        hist_active_style = f"background-color: {p['active_bg']} !important; color: #FFFFFF !important; border: 1px solid {p['accent']};"
+        hist_inactive_style = f"background-color: {p['nav_bg']} !important; color: {'#FFFFFF' if STATE['dark'] else p['text_main']} !important; border: 1px solid {p['sub_border']};"
 
-        title_card.style(f"background-color: {p['hero_bg']}; border: 1.5px solid {p['hero_border']};")
+        side_pred_btn.style(pred_active_style if is_pred else pred_inactive_style)
+        side_hist_btn.style(hist_active_style if not is_pred else hist_inactive_style)
+
+        title_card.style(f"background-color: {p['hero_bg']}; border: 1.5px solid {p['hero_border']}; z-index: 9995;")
         pred_panel.style(f"background-color: {p['card_bg']}; border: 1px solid {p['card_border']};")
         hist_panel.style(f"background-color: {p['card_bg']}; border: 1px solid {p['card_border']};")
         strip_box.style(f"background-color: {p['strip_bg']}; border: 1px solid {p['sub_border']};")
@@ -1036,22 +1094,6 @@ def index_page():
         c2_card.style(f"background-color: {p['sub_bg']}; border: 1px solid {p['sub_border']};")
         c3_card.style(f"background-color: {p['hyb_bg']}; border: 1.5px solid {p['hyb_border']};")
 
-        for p_btn, h_btn, is_act in (
-            (pred_tab_pred_btn, hist_tab_pred_btn, is_pred),
-            (pred_tab_hist_btn, hist_tab_hist_btn, not is_pred),
-        ):
-            bg_c = p["active_bg"] if is_act else p["nav_bg"]
-            fg_c = "#FFFFFF" if (STATE["dark"] or is_act) else p["text_main"]
-            border_c = p["accent"] if is_act else p["sub_border"]
-            btn_style = f"background-color: {bg_c} !important; color: {fg_c} !important; border: 1px solid {border_c};"
-            p_btn.style(btn_style)
-            h_btn.style(btn_style)
-
-        pred_tab_pred_btn.text = d["tab_pred"]
-        pred_tab_hist_btn.text = d["tab_hist"]
-        hist_tab_pred_btn.text = d["tab_pred"]
-        hist_tab_hist_btn.text = d["tab_hist"]
-
         toggle_fg = "#FFFFFF" if STATE["dark"] else p["text_main"]
         mode_btn.text = d["mode_light_sign"] if STATE["dark"] else d["mode_dark_sign"]
         mode_btn.style(
@@ -1059,7 +1101,7 @@ def index_page():
         )
 
         lang_btn.text = d["lang_btn"] if expanded else d["lang_sign"]
-        lang_btn.classes(remove="justify-center justify-start px-1.5 px-3 sm:px-4", add="justify-start px-3 sm:px-4" if expanded else "justify-center px-1.5")
+        lang_btn.classes(remove="justify-center justify-start px-1 px-3", add="justify-start px-3" if expanded else "justify-center px-1")
         lang_btn.style(f"background-color: {p['nav_bg']} !important; color: {toggle_fg} !important;")
 
         how_btn.text = d["how_btn"]
@@ -1125,6 +1167,8 @@ def index_page():
         sec4_note_lbl.style(f"color: {p['text_sub']};")
         refresh_hist_btn.text = d["refresh_hist_btn"]
         refresh_hist_btn.style(f"background-color: {p['active_bg']} !important; color: #FFFFFF !important;")
+        delete_all_btn.text = d["delete_all_btn"]
+        delete_all_btn.style(f"background-color: {p['bad_bg']} !important; color: {p['bad_fg']} !important; border: 1px solid {p['bad_fg']};")
 
     def toggle_nav():
         STATE["nav_expanded"] = not STATE["nav_expanded"]
@@ -1150,25 +1194,22 @@ def index_page():
         apply_ui()
 
     def on_retrain_model():
-        global ML_WEIGHTS
-        ML_WEIGHTS = load_or_train_weights(force_retrain=True)
-        on_predict()
+        # Retrains the model and updates live preview without logging a new history entry
+        if not _recalculate_current_view(retrain=True):
+            return
         apply_ui(status_msg=tr()["status_retrained"])
 
     def on_predict():
         d = tr()
+        if not _recalculate_current_view(retrain=False):
+            return
+
+        res = PRED_HOLDER["data"]
         try:
             tot_val = float((total_in.value or "").strip() or 1000.0)
             days_val = int(float((days_in.value or "").strip() or 5))
             fare_val = float((fare_in.value or "").strip() or 0.0)
             load_val = float((load_in.value or "").strip() or 0.0)
-            res = compute_single_prediction(tot_val, days_val, fare_val, load_val)
-        except ValueError:
-            apply_ui(status_msg=d["status_err"])
-            return
-
-        PRED_HOLDER["data"] = res
-        try:
             save_prediction({
                 "total_budget": tot_val,
                 "days": days_val,
