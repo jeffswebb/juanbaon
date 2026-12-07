@@ -34,8 +34,57 @@ def clear_all_predictions():
             delete_prediction(int(rec_id))
 
 
+def _map_student_spending_row(row):
+    m = {str(k).strip().lower(): str(v).strip() for k, v in row.items() if k}
+    if "total_budget" in m and "actual_spent" in m:
+        try:
+            return {
+                "total_budget": float(m["total_budget"]),
+                "days": int(float(m.get("days", 5))),
+                "fare": float(m["fare"]),
+                "school_load": float(m["school_load"]),
+                "actual_spent": float(m["actual_spent"]),
+            }
+        except (ValueError, TypeError):
+            return None
+
+    def num(key):
+        try:
+            val = m.get(key, "0").replace(",", "").replace("$", "").replace("₱", "").replace("?", "").strip()
+            return float(val) if val else 0.0
+        except Exception:
+            return 0.0
+
+    inc = num("monthly_income")
+    transpo = num("transportation")
+    food = num("food")
+    books = num("books_supplies")
+    tech = num("technology")
+    misc = (
+        num("entertainment")
+        + num("personal_care")
+        + num("health_wellness")
+        + num("miscellaneous")
+    )
+    days = 5
+    fare = round(max(10.0, transpo / 20.0), 2)
+    school_load = round(max(0.0, (books + tech) / 20.0), 2)
+    actual_spent = round(max(15.0, (transpo + food + books + tech + misc) / 20.0), 2)
+    weekly_budget = round(
+        max((inc / 4.0) if inc > 0 else actual_spent * days * 1.15, actual_spent * days * 1.05, 100.0),
+        2,
+    )
+    return {
+        "total_budget": weekly_budget,
+        "days": days,
+        "fare": fare,
+        "school_load": school_load,
+        "actual_spent": actual_spent,
+    }
+
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATASET_PATH = os.path.join(BASE_DIR, "allowance_expense_dataset_4000.csv")
+DATASET_PATH = os.path.join(BASE_DIR, "student_spending (1).csv")
 WEIGHTS_CACHE_PATH = os.path.join(BASE_DIR, "model_weights_nosavings.json")
 
 
@@ -48,10 +97,10 @@ def custom_rule_prediction(
     days_safe = max(1, int(days))
     fare_safe = max(0.0, float(fare))
     load_safe = max(0.0, float(school_load))
-    fixed_daily = fare_safe + load_safe
+    daily_load_safe = load_safe / max(1.0, float(days_safe))
+    fixed_daily = fare_safe + daily_load_safe
     daily_budget = max(0.0, float(total_budget)) / days_safe
     discretionary = max(0.0, daily_budget - fixed_daily)
-    # Keeps a slight buffer on discretionary spend so allowance lasts through all school days
     pred = fixed_daily + (0.90 * discretionary)
     return {
         "daily_budget": daily_budget,
@@ -64,20 +113,13 @@ def custom_rule_prediction(
 def generate_or_load_dataset(path: str, n_rows: int = 4000) -> list[dict]:
     if os.path.exists(path):
         rows = []
-        with open(path, mode="r", encoding="utf-8", newline="") as f:
+        with open(path, mode="r", encoding="utf-8-sig", newline="") as f:
             reader = csv.DictReader(f)
             for r in reader:
-                try:
-                    rows.append({
-                        "total_budget": float(r["total_budget"]),
-                        "days": int(float(r["days"])),
-                        "fare": float(r["fare"]),
-                        "school_load": float(r["school_load"]),
-                        "actual_spent": float(r["actual_spent"]),
-                    })
-                except (KeyError, ValueError):
-                    continue
-        if len(rows) >= 100:
+                mapped = _map_student_spending_row(r)
+                if mapped is not None:
+                    rows.append(mapped)
+        if rows:
             return rows
 
     rng = random.Random(42)
@@ -109,9 +151,10 @@ def generate_or_load_dataset(path: str, n_rows: int = 4000) -> list[dict]:
 
 
 DATASET = generate_or_load_dataset(DATASET_PATH, 4000)
-SPLIT_IDX = int(len(DATASET) * 0.8)
+SPLIT_IDX = int(len(DATASET) * 0.8) if len(DATASET) > 1 else len(DATASET)
 TRAIN_DATA = DATASET[:SPLIT_IDX]
 TEST_DATA = DATASET[SPLIT_IDX:]
+TRAIN_ROWS = TRAIN_DATA
 
 
 def extract_features(row: dict) -> list[float]:
@@ -200,7 +243,8 @@ def compute_single_prediction(
     ml_val = round(ml_predict_row(sample, ML_WEIGHTS), 2)
     hybrid_val = round(0.45 * base["custom_pred"] + 0.55 * ml_val, 2)
 
-    fixed_daily = round(fare_safe + load_safe, 2)
+    daily_load_safe = round(load_safe / max(1.0, float(days_safe)), 2)
+    fixed_daily = round(fare_safe + daily_load_safe, 2)
     est_food = round(max(0.0, hybrid_val - fixed_daily), 2)
     daily_budget = round(base["daily_budget"], 2)
     remaining_vs_budget = round(daily_budget - hybrid_val, 2)
@@ -321,11 +365,11 @@ I18N = {
         "total": "Kabuuang Baon sa Isang Linggo (₱)",
         "days": "Ilang Araw ang Pasok",
         "fare": "Pamasahe Balikan / Araw (₱)",
-        "load": "School / Data Load / Araw (₱)",
+        "load": "Weekly School / Data Load (₱)",
         "ph_total": "Hal. 1000",
         "ph_days": "Hal. 5",
         "ph_fare": "Hal. 40",
-        "ph_load": "Hal. 20",
+        "ph_load": "Hal. 100 / linggo",
         "predict_btn": "▶ Compute Budget & Tips",
         "retrain_btn": "⚡ Retrain Model",
         "guide": lambda r: f"Daily Budget: ₱{r['daily_budget']:.2f}   •   Fixed (Pamasahe+Load): ₱{r['fixed_daily']:.2f}",
@@ -349,7 +393,7 @@ I18N = {
         "c1_sub": "Safe daily cap sa mga araw ng pasok",
         "c2_badge": "▲ ML ESTIMATE",
         "c2_title": "ML Spend Guide",
-        "c2_sub": "Student Spending dataset ({len(TRAIN_ROWS):,} train)",
+        "c2_sub": f"Student Spending dataset ({len(TRAIN_ROWS):,} train)",
         "c3_badge": "★ RECOMMENDED LIMIT",
         "c3_title": "Recommended Daily Spend",
         "c3_sub": "Pinakamainam na limit kada araw",
@@ -394,11 +438,11 @@ I18N = {
         "total": "Total Weekly Allowance (₱)",
         "days": "Number of School Days",
         "fare": "Round-Trip Fare / Day (₱)",
-        "load": "School / Data Load / Day (₱)",
+        "load": "Weekly School / Data Load (₱)",
         "ph_total": "e.g. 1000",
         "ph_days": "e.g. 5",
         "ph_fare": "e.g. 40",
-        "ph_load": "e.g. 20",
+        "ph_load": "e.g. 100 / week",
         "predict_btn": "▶ Compute Budget & Tips",
         "retrain_btn": "⚡ Retrain Model",
         "guide": lambda r: f"Daily Budget: ₱{r['daily_budget']:.2f}   •   Fixed (Fare+Load): ₱{r['fixed_daily']:.2f}",
@@ -422,7 +466,7 @@ I18N = {
         "c1_sub": "Safe daily cap across school days",
         "c2_badge": "▲ ML ESTIMATE",
         "c2_title": "ML Spend Guide",
-        "c2_sub": "Student Spending dataset ({len(TRAIN_ROWS):,} train)",
+        "c2_sub": f"Student Spending dataset ({len(TRAIN_ROWS):,} train)",
         "c3_badge": "★ RECOMMENDED LIMIT",
         "c3_title": "Recommended Daily Spend",
         "c3_sub": "Optimal daily spending cap",
@@ -529,7 +573,6 @@ def index_page():
     .acc-chevron-collapsed {
         transform: rotate(-90deg);
     }
-    /* Sticky rail scrolls naturally with the page without covering the title card */
     .tab-rail {
         position: sticky;
         top: 16px;
@@ -672,6 +715,24 @@ def index_page():
                         fare_in = ui.input(value="").props("outlined dense").classes("w-full font-mono-num")
                         load_in = ui.input(value="").props("outlined dense").classes("w-full font-mono-num")
 
+                    def _toggle_fare(e):
+                        if e.value:
+                            fare_in.value = "0"
+                            fare_in.disable()
+                        else:
+                            fare_in.enable()
+
+                    def _toggle_load(e):
+                        if e.value:
+                            load_in.value = "0"
+                            load_in.disable()
+                        else:
+                            load_in.enable()
+
+                    with ui.row().classes("gap-4 flex-wrap text-xs"):
+                        ui.checkbox("Naka-BH / Hindi namamasahe (₱0)", on_change=_toggle_fare)
+                        ui.checkbox("May WiFi / Hindi nagloload (₱0)", on_change=_toggle_load)
+
                     strip_box = ui.row().classes("w-full p-3 rounded-xl items-center justify-between gap-3 flex-wrap")
                     with strip_box:
                         with ui.row().classes("items-center gap-2 flex-wrap"):
@@ -683,7 +744,6 @@ def index_page():
                     with alert_box:
                         alert_lbl = ui.label("").classes("text-xs font-bold")
 
-                    # Accordion 1: Hati ng Pang-araw-araw na Baon
                     acc_alloc_wrap = ui.column().classes("w-full p-3 sm:p-4 rounded-2xl gap-2.5")
                     with acc_alloc_wrap:
                         acc_alloc_toggle = ui.button(on_click=lambda: toggle_accordion("acc_allocation_open")).props("flat no-caps align=left").classes("acc-header-btn w-full p-0")
@@ -699,7 +759,6 @@ def index_page():
                                 bd_food_lbl = ui.label("")
                                 bd_proj_lbl = ui.label("")
 
-                    # Accordion 2: Smart Tipid Tips
                     acc_tips_wrap = ui.column().classes("w-full p-3 sm:p-4 rounded-2xl gap-2.5")
                     with acc_tips_wrap:
                         acc_tips_toggle = ui.button(on_click=lambda: toggle_accordion("acc_tips_open")).props("flat no-caps align=left").classes("acc-header-btn w-full p-0")
@@ -711,7 +770,6 @@ def index_page():
                         with acc_tips_body:
                             tips_list_col = ui.column().classes("w-full gap-1.5")
 
-                    # Accordion 3: 3 Limits Cards
                     acc_limits_wrap = ui.column().classes("w-full p-3 sm:p-4 rounded-2xl gap-2.5")
                     with acc_limits_wrap:
                         acc_limits_toggle = ui.button(on_click=lambda: toggle_accordion("acc_limits_open")).props("flat no-caps align=left").classes("acc-header-btn w-full p-0")
@@ -841,50 +899,50 @@ def index_page():
                     history_table.on("log_actual", lambda e: open_actual_dialog(e.args))
                     history_table.on("delete_row", lambda e: handle_delete_row(e.args))
 
-    def refresh_history_ui():
-        d = tr()
-        if STATE["session_computed_count"] <= 0:
-            history_table.rows = []
-            history_table.update()
-            mae_lbl.text = d["mae_empty"]
-            return
+                    def refresh_history_ui():
+                        d = tr()
+                        if STATE["session_computed_count"] <= 0:
+                            history_table.rows = []
+                            history_table.update()
+                            mae_lbl.text = d["mae_empty"]
+                            return
 
-        try:
-            rows = get_history(limit=50)
-            formatted_rows = []
-            abs_errors = []
-            for r in rows:
-                item = dict(r)
-                if "created_at" in item and item["created_at"] is not None:
-                    item["created_at"] = str(item["created_at"])
+                        try:
+                            rows = get_history(limit=50)
+                            formatted_rows = []
+                            abs_errors = []
+                            for r in rows:
+                                item = dict(r)
+                                if "created_at" in item and item["created_at"] is not None:
+                                    item["created_at"] = str(item["created_at"])
 
-                act_raw = item.get("actual_spent")
-                hyb_raw = item.get("hybrid_pred")
-                if act_raw is not None and str(act_raw) != "":
-                    act_f = float(act_raw)
-                    item["actual_spent_disp"] = f"₱{act_f:.2f}"
-                    if hyb_raw is not None:
-                        err_f = abs(float(hyb_raw) - act_f)
-                        abs_errors.append(err_f)
-                        item["abs_err_disp"] = f"₱{err_f:.2f}"
-                    else:
-                        item["abs_err_disp"] = "-"
-                else:
-                    item["actual_spent_disp"] = "-"
-                    item["abs_err_disp"] = "-"
+                                act_raw = item.get("actual_spent")
+                                hyb_raw = item.get("hybrid_pred")
+                                if act_raw is not None and str(act_raw) != "":
+                                    act_f = float(act_raw)
+                                    item["actual_spent_disp"] = f"₱{act_f:.2f}"
+                                    if hyb_raw is not None:
+                                        err_f = abs(float(hyb_raw) - act_f)
+                                        abs_errors.append(err_f)
+                                        item["abs_err_disp"] = f"₱{err_f:.2f}"
+                                    else:
+                                        item["abs_err_disp"] = "-"
+                                else:
+                                    item["actual_spent_disp"] = "-"
+                                    item["abs_err_disp"] = "-"
 
-                formatted_rows.append(item)
+                                formatted_rows.append(item)
 
-            history_table.rows = formatted_rows
-            history_table.update()
+                            history_table.rows = formatted_rows
+                            history_table.update()
 
-            if abs_errors:
-                mae_val = sum(abs_errors) / len(abs_errors)
-                mae_lbl.text = d["mae_val"](mae_val, len(abs_errors))
-            else:
-                mae_lbl.text = d["mae_empty"]
-        except Exception as e:
-            ui.notify(f"History load error: {e}", type="negative")
+                            if abs_errors:
+                                mae_val = sum(abs_errors) / len(abs_errors)
+                                mae_lbl.text = d["mae_val"](mae_val, len(abs_errors))
+                            else:
+                                mae_lbl.text = d["mae_empty"]
+                        except Exception as e:
+                            ui.notify(f"History load error: {e}", type="negative")
 
     def trigger_tab_anim(active_panel, inactive_panel):
         active_panel.visible = True
@@ -1158,7 +1216,6 @@ def index_page():
         apply_ui()
 
     def on_retrain_model():
-        # Retrains the model and updates live preview without logging a new history entry
         if not _recalculate_current_view(retrain=True):
             return
         apply_ui(status_msg=tr()["status_retrained"])
