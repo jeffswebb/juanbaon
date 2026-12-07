@@ -525,7 +525,14 @@ def index_page():
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
         <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Playfair+Display:ital,wght@0,700;1,600;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
         <style>
-        body, .q-field, .q-table {
+        *, *::before, *::after {
+        box-sizing: border-box;
+    }
+    html, body {
+        overflow-x: hidden;
+        max-width: 100vw;
+    }
+    body, .q-field, .q-table {
             margin: 0;
             font-family: "Plus Jakarta Sans", "Segoe UI", sans-serif !important;
             transition: background-color 0.25s ease, color 0.25s ease;
@@ -672,7 +679,7 @@ def index_page():
                     actual_cancel_btn = ui.button("", on_click=actual_dialog.close).classes("ui-btn font-head font-bold px-3 py-1")
                     actual_save_btn = ui.button("", on_click=lambda: submit_actual_spent()).classes("ui-btn font-head font-bold px-4 py-1")
 
-        outer_wrap = ui.column().classes("w-full max-w-full px-2 sm:px-6 py-2 sm:py-4 gap-3 sm:gap-4")
+        outer_wrap = ui.column().classes("w-full max-w-full overflow-x-hidden px-2 sm:px-6 py-2 sm:py-4 gap-3 sm:gap-4")
 
         with outer_wrap:
             title_card = ui.column().classes("w-full p-3.5 sm:p-5 rounded-2xl gap-1")
@@ -688,7 +695,7 @@ def index_page():
                 hero_sub_lbl = ui.label("").classes("text-xs sm:text-sm")
                 status_lbl = ui.label("").classes("text-xs font-bold")
 
-            shell = ui.row().classes("w-full max-w-full items-start gap-2 sm:gap-4 flex-nowrap")
+            shell = ui.row().classes("w-full max-w-full overflow-x-hidden items-start gap-2 sm:gap-4 flex-nowrap")
 
             with shell:
                 side_box = ui.column().classes("tab-rail p-1.5 rounded-2xl gap-2 items-center")
@@ -706,7 +713,7 @@ def index_page():
                     ui.separator().classes("my-0.5 opacity-30")
                     lang_btn = ui.button("", on_click=lambda: toggle_lang()).classes("ui-btn font-mono-num text-[10px] font-bold w-full justify-center px-1 py-1.5")
 
-                right_col = ui.column().classes("flex-1 min-w-0 gap-3 sm:gap-4")
+                right_col = ui.column().classes("flex-1 min-w-0 max-w-full overflow-x-hidden gap-3 sm:gap-4")
                 with right_col:
                     pred_panel = ui.column().classes("w-full p-4 sm:p-6 rounded-2xl gap-3 sm:gap-4 tab-panel")
                     with pred_panel:
