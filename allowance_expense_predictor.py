@@ -370,8 +370,8 @@ I18N = {
         "ph_days": "Hal. 5",
         "ph_fare": "Hal. 40",
         "ph_load": "Hal. 100 / linggo",
-        "cb_no_fare": "Naka-BH / Hindi namamasahe (?0)",
-        "cb_no_load": "May WiFi / Hindi nagloload (?0)",
+        "cb_no_fare": "Naka-boarding house / Hindi namamasahe (₱0)",
+        "cb_no_load": "May WiFi / Hindi nagloload (₱0)",
         "predict_btn": "▶ Compute Budget & Tips",
         "retrain_btn": "⚡ Retrain Model",
         "guide": lambda r: f"Daily Budget: ₱{r['daily_budget']:.2f}   •   Fixed (Pamasahe+Load): ₱{r['fixed_daily']:.2f}",
@@ -445,8 +445,8 @@ I18N = {
         "ph_days": "e.g. 5",
         "ph_fare": "e.g. 40",
         "ph_load": "e.g. 100 / week",
-        "cb_no_fare": "Boarding House / No Fare (?0)",
-        "cb_no_load": "Has WiFi / No Data Load (?0)",
+        "cb_no_fare": "Boarding House / No Fare (₱0)",
+        "cb_no_load": "Has WiFi / No Data Load (₱0)",
         "predict_btn": "▶ Compute Budget & Tips",
         "retrain_btn": "⚡ Retrain Model",
         "guide": lambda r: f"Daily Budget: ₱{r['daily_budget']:.2f}   •   Fixed (Fare+Load): ₱{r['fixed_daily']:.2f}",
@@ -514,18 +514,18 @@ def _get_palette():
 
 @ui.page("/", title="JuanBaon")
 def index_page():
-        STATE["session_computed_count"] = 0
-        try:
-            clear_all_predictions()
-        except Exception:
-            pass
+    STATE["session_computed_count"] = 0
+    try:
+        clear_all_predictions()
+    except Exception:
+        pass
 
-        ui.add_head_html("""
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Playfair+Display:ital,wght@0,700;1,600;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
-        <style>
-        *, *::before, *::after {
+    ui.add_head_html("""
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Playfair+Display:ital,wght@0,700;1,600;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+    <style>
+    *, *::before, *::after {
         box-sizing: border-box;
     }
     html, body {
@@ -533,739 +533,767 @@ def index_page():
         max-width: 100vw;
     }
     body, .q-field, .q-table {
-            margin: 0;
-            font-family: "Plus Jakarta Sans", "Segoe UI", sans-serif !important;
-            transition: background-color 0.25s ease, color 0.25s ease;
-        }
-        .font-head {
-            font-family: "Space Grotesk", "Trebuchet MS", sans-serif !important;
-            letter-spacing: -0.02em;
-        }
-        .font-serif-note {
-            font-family: "Playfair Display", Georgia, serif !important;
-            font-style: italic;
-        }
-        .font-mono-num, .font-mono-num input {
-            font-family: "JetBrains Mono", Consolas, monospace !important;
-            font-variant-numeric: tabular-nums;
-        }
-        .ui-btn {
-            border-radius: 12px !important;
-            transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease, background-color 0.2s ease !important;
-        }
-        .ui-btn:hover {
-            transform: translateY(-2px) !important;
-            box-shadow: 0 8px 20px rgba(34, 211, 238, 0.25) !important;
-            filter: brightness(1.08);
-        }
-        .circle-mode-btn {
-            border-radius: 9999px !important;
-            width: 36px !important;
-            height: 36px !important;
-            min-width: 36px !important;
-            min-height: 36px !important;
-            padding: 0 !important;
-            transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, background-color 0.2s ease !important;
-        }
-        .circle-mode-btn:hover {
-            transform: scale(1.08) rotate(12deg) !important;
-            box-shadow: 0 6px 18px rgba(34, 211, 238, 0.3) !important;
-        }
-        .acc-header-btn {
-            border-radius: 12px !important;
-            transition: transform 0.15s ease, background-color 0.2s ease !important;
-        }
-        .acc-header-btn:hover {
-            transform: translateY(-1px) !important;
-        }
-        .acc-chevron {
-            transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
-        }
-        .acc-chevron-collapsed {
-            transform: rotate(-90deg);
-        }
-        .tab-rail {
-            position: sticky;
-            top: 16px;
-            align-self: flex-start;
-            flex: 0 0 68px;
-            width: 68px;
-            min-width: 68px;
-            z-index: 20;
-            transition: flex-basis 0.24s cubic-bezier(0.22, 1, 0.36, 1), width 0.24s cubic-bezier(0.22, 1, 0.36, 1), min-width 0.24s cubic-bezier(0.22, 1, 0.36, 1), padding 0.24s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
-            overflow: hidden;
-        }
+        margin: 0;
+        font-family: "Plus Jakarta Sans", "Segoe UI", sans-serif !important;
+        transition: background-color 0.25s ease, color 0.25s ease;
+    }
+    .font-head {
+        font-family: "Space Grotesk", "Trebuchet MS", sans-serif !important;
+        letter-spacing: -0.02em;
+    }
+    .font-serif-note {
+        font-family: "Playfair Display", Georgia, serif !important;
+        font-style: italic;
+    }
+    .font-mono-num, .font-mono-num input {
+        font-family: "JetBrains Mono", Consolas, monospace !important;
+        font-variant-numeric: tabular-nums;
+    }
+    .ui-btn {
+        border-radius: 12px !important;
+        transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease, background-color 0.2s ease !important;
+    }
+    .ui-btn:hover {
+        transform: translateY(-2px) !important;
+        box-shadow: 0 8px 20px rgba(34, 211, 238, 0.25) !important;
+        filter: brightness(1.08);
+    }
+    .circle-mode-btn {
+        border-radius: 9999px !important;
+        width: 36px !important;
+        height: 36px !important;
+        min-width: 36px !important;
+        min-height: 36px !important;
+        padding: 0 !important;
+        transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, background-color 0.2s ease !important;
+    }
+    .circle-mode-btn:hover {
+        transform: scale(1.08) rotate(12deg) !important;
+        box-shadow: 0 6px 18px rgba(34, 211, 238, 0.3) !important;
+    }
+    .acc-header-btn {
+        border-radius: 12px !important;
+        transition: transform 0.15s ease, background-color 0.2s ease !important;
+    }
+    .acc-header-btn:hover {
+        transform: translateY(-1px) !important;
+    }
+    .acc-chevron {
+        transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .acc-chevron-collapsed {
+        transform: rotate(-90deg);
+    }
+    .tab-rail {
+        position: sticky;
+        top: 16px;
+        align-self: flex-start;
+        flex: 0 0 68px;
+        width: 68px;
+        min-width: 68px;
+        z-index: 20;
+        transition: flex-basis 0.24s cubic-bezier(0.22, 1, 0.36, 1), width 0.24s cubic-bezier(0.22, 1, 0.36, 1), min-width 0.24s cubic-bezier(0.22, 1, 0.36, 1), padding 0.24s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+        overflow: hidden;
+    }
+    .tab-rail-expanded {
+        flex: 0 0 210px;
+        width: 210px;
+        min-width: 210px;
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45) !important;
+    }
+    @media (min-width: 640px) {
         .tab-rail-expanded {
-            flex: 0 0 210px;
-            width: 210px;
-            min-width: 210px;
-            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45) !important;
+            flex: 0 0 232px;
+            width: 232px;
+            min-width: 232px;
         }
-        @media (min-width: 640px) {
-            .tab-rail-expanded {
-                flex: 0 0 232px;
-                width: 232px;
-                min-width: 232px;
-            }
+    }
+    .tab-panel {
+        animation: tabGlideIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+        will-change: transform, opacity;
+    }
+    @keyframes tabGlideIn {
+        0% {
+            opacity: 0;
+            transform: translateX(18px) translateY(6px) scale(0.99);
         }
-        .tab-panel {
-            animation: tabGlideIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
-            will-change: transform, opacity;
+        65% {
+            opacity: 1;
         }
-        @keyframes tabGlideIn {
-            0% {
-                opacity: 0;
-                transform: translateX(18px) translateY(6px) scale(0.99);
-            }
-            65% {
-                opacity: 1;
-            }
-            100% {
-                opacity: 1;
-                transform: translateX(0) translateY(0) scale(1);
-            }
+        100% {
+            opacity: 1;
+            transform: translateX(0) translateY(0) scale(1);
         }
-        .showcase-card {
-            transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
-        }
-        .showcase-card:hover {
-            transform: translateY(-3px);
-        }
-        </style>
-        """)
+    }
+    .showcase-card {
+        transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
+    }
+    .showcase-card:hover {
+        transform: translateY(-3px);
+    }
+    .w-full, .q-card, .q-field, .q-table, .q-btn, .q-item__label {
+        max-width: 100%;
+    }
+    .text-xs, .text-sm, .font-head, .font-mono-num {
+        overflow-wrap: anywhere;
+        word-break: break-word;
+    }
+    .pred-full-block,
+    .pred-full-block > .q-btn,
+    .pred-full-block > .q-row,
+    .pred-full-block > .q-column {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+        align-self: stretch !important;
+        box-sizing: border-box !important;
+    }
+    .acc-header-btn,
+    .acc-header-btn .q-btn__content,
+    .acc-header-btn .q-row {
+        width: 100% !important;
+        max-width: 100% !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+        justify-content: space-between !important;
+    }
+    </style>
+    """)
 
-        dark_view = ui.dark_mode(STATE["dark"])
-        actual_target = {"id": None}
+    dark_view = ui.dark_mode(STATE["dark"])
+    actual_target = {"id": None}
 
-        def tr():
-            return I18N[STATE["lang"]]
+    def tr():
+        return I18N[STATE["lang"]]
 
-        def pal():
-            return _get_palette()
+    def pal():
+        return _get_palette()
 
-        how_dialog = ui.dialog()
-        with how_dialog:
-            how_card = ui.column().classes("w-full max-w-[540px] p-6 rounded-2xl gap-4")
-            with how_card:
-                with ui.row().classes("w-full items-center justify-between gap-2"):
-                    how_title_lbl = ui.label("").classes("font-head text-xl font-bold")
-                    ui.icon("help_outline").classes("text-2xl").style("color: #22D3EE;")
+    how_dialog = ui.dialog()
+    with how_dialog:
+        how_card = ui.column().classes("w-full max-w-[540px] p-6 rounded-2xl gap-4")
+        with how_card:
+            with ui.row().classes("w-full items-center justify-between gap-2"):
+                how_title_lbl = ui.label("").classes("font-head text-xl font-bold")
+                ui.icon("help_outline").classes("text-2xl").style("color: #22D3EE;")
 
-                how_box_1 = ui.column().classes("w-full p-3 rounded-xl gap-1")
-                with how_box_1:
-                    how_s1_t = ui.label("").classes("font-head text-sm font-bold")
-                    how_s1_d = ui.label("").classes("text-xs")
+            how_box_1 = ui.column().classes("w-full p-3 rounded-xl gap-1")
+            with how_box_1:
+                how_s1_t = ui.label("").classes("font-head text-sm font-bold")
+                how_s1_d = ui.label("").classes("text-xs")
 
-                how_box_2 = ui.column().classes("w-full p-3 rounded-xl gap-1")
-                with how_box_2:
-                    how_s2_t = ui.label("").classes("font-head text-sm font-bold")
-                    how_s2_d = ui.label("").classes("text-xs")
+            how_box_2 = ui.column().classes("w-full p-3 rounded-xl gap-1")
+            with how_box_2:
+                how_s2_t = ui.label("").classes("font-head text-sm font-bold")
+                how_s2_d = ui.label("").classes("text-xs")
 
-                how_box_3 = ui.column().classes("w-full p-3 rounded-xl gap-1")
-                with how_box_3:
-                    how_s3_t = ui.label("").classes("font-head text-sm font-bold")
-                    how_s3_d = ui.label("").classes("text-xs")
+            how_box_3 = ui.column().classes("w-full p-3 rounded-xl gap-1")
+            with how_box_3:
+                how_s3_t = ui.label("").classes("font-head text-sm font-bold")
+                how_s3_d = ui.label("").classes("text-xs")
 
-                with ui.row().classes("w-full justify-end"):
-                    how_close_btn = ui.button("", on_click=how_dialog.close).classes("ui-btn font-head font-bold px-4 py-1")
+            with ui.row().classes("w-full justify-end"):
+                how_close_btn = ui.button("", on_click=how_dialog.close).classes("ui-btn font-head font-bold px-4 py-1")
 
-        actual_dialog = ui.dialog()
-        with actual_dialog:
-            actual_card = ui.column().classes("w-full max-w-[400px] p-5 rounded-2xl gap-3")
-            with actual_card:
-                actual_title_lbl = ui.label("").classes("font-head text-lg font-bold")
-                actual_input = ui.input(value="", placeholder="0.00").props("outlined dense").classes("w-full font-mono-num")
-                with ui.row().classes("w-full justify-end gap-2"):
-                    actual_cancel_btn = ui.button("", on_click=actual_dialog.close).classes("ui-btn font-head font-bold px-3 py-1")
-                    actual_save_btn = ui.button("", on_click=lambda: submit_actual_spent()).classes("ui-btn font-head font-bold px-4 py-1")
+    actual_dialog = ui.dialog()
+    with actual_dialog:
+        actual_card = ui.column().classes("w-full max-w-[400px] p-5 rounded-2xl gap-3")
+        with actual_card:
+            actual_title_lbl = ui.label("").classes("font-head text-lg font-bold")
+            actual_input = ui.input(value="", placeholder="0.00").props("outlined dense").classes("w-full font-mono-num")
+            with ui.row().classes("w-full justify-end gap-2"):
+                actual_cancel_btn = ui.button("", on_click=actual_dialog.close).classes("ui-btn font-head font-bold px-3 py-1")
+                actual_save_btn = ui.button("", on_click=lambda: submit_actual_spent()).classes("ui-btn font-head font-bold px-4 py-1")
 
-        outer_wrap = ui.column().classes("w-full max-w-full overflow-x-hidden px-2 sm:px-6 py-2 sm:py-4 gap-3 sm:gap-4")
+    outer_wrap = ui.column().classes("w-full max-w-full overflow-x-hidden px-2 sm:px-6 py-2 sm:py-4 gap-3 sm:gap-4")
 
-        with outer_wrap:
-            title_card = ui.column().classes("w-full p-3.5 sm:p-5 rounded-2xl gap-1")
-            with title_card:
-                with ui.row().classes("w-full items-center justify-between gap-2 flex-wrap"):
-                    with ui.row().classes("items-baseline gap-2 flex-wrap"):
-                        hero_l1_lbl = ui.label("").classes("font-head text-xl sm:text-3xl font-bold leading-tight")
-                        hero_l2_lbl = ui.label("").classes("font-serif-note text-2xl sm:text-4xl font-bold leading-tight")
-                    with ui.row().classes("items-center gap-2"):
-                        how_btn = ui.button("", icon="help_outline", on_click=how_dialog.open).classes("ui-btn font-head text-[11px] sm:text-xs font-bold px-3 sm:px-4 py-1.5 sm:py-2")
-                        mode_btn = ui.button("", on_click=lambda: toggle_mode()).classes("circle-mode-btn font-head text-sm font-bold flex items-center justify-center")
+    with outer_wrap:
+        title_card = ui.column().classes("w-full p-3.5 sm:p-5 rounded-2xl gap-1")
+        with title_card:
+            with ui.row().classes("w-full items-center justify-between gap-2 flex-wrap"):
+                with ui.row().classes("items-baseline gap-2 flex-wrap"):
+                    hero_l1_lbl = ui.label("").classes("font-head text-xl sm:text-3xl font-bold leading-tight")
+                    hero_l2_lbl = ui.label("").classes("font-serif-note text-2xl sm:text-4xl font-bold leading-tight")
+                with ui.row().classes("items-center gap-2"):
+                    how_btn = ui.button("", icon="help_outline", on_click=how_dialog.open).classes("ui-btn font-head text-[11px] sm:text-xs font-bold px-3 sm:px-4 py-1.5 sm:py-2")
+                    mode_btn = ui.button("", on_click=lambda: toggle_mode()).classes("circle-mode-btn font-head text-sm font-bold flex items-center justify-center")
 
-                hero_sub_lbl = ui.label("").classes("text-xs sm:text-sm")
-                status_lbl = ui.label("").classes("text-xs font-bold")
+            hero_sub_lbl = ui.label("").classes("text-xs sm:text-sm")
+            status_lbl = ui.label("").classes("text-xs font-bold")
 
-            shell = ui.row().classes("w-full max-w-full overflow-x-hidden items-start gap-2 sm:gap-4 flex-nowrap")
+        shell = ui.row().classes("w-full max-w-full overflow-x-hidden items-start gap-2 sm:gap-4 flex-nowrap")
 
-            with shell:
-                side_box = ui.column().classes("tab-rail p-1.5 rounded-2xl gap-2 items-center")
-                with side_box:
-                    nav_top_row = ui.row().classes("w-full items-center justify-center gap-1")
-                    with nav_top_row:
-                        brand_lbl = ui.label("").classes("font-mono-num text-sm font-bold tracking-wider")
-                        toggle_nav_btn = ui.button("", on_click=lambda: toggle_nav()).classes("ui-btn font-mono-num text-xs font-bold px-1.5 py-0.5")
+        with shell:
+            side_box = ui.column().classes("tab-rail p-1.5 rounded-2xl gap-2 items-center")
+            with side_box:
+                nav_top_row = ui.row().classes("w-full items-center justify-center gap-1")
+                with nav_top_row:
+                    brand_lbl = ui.label("").classes("font-mono-num text-sm font-bold tracking-wider")
+                    toggle_nav_btn = ui.button("", on_click=lambda: toggle_nav()).classes("ui-btn font-mono-num text-xs font-bold px-1.5 py-0.5")
 
-                    side_tabs_col = ui.column().classes("w-full gap-1.5 items-center")
-                    with side_tabs_col:
-                        side_pred_btn = ui.button("", on_click=lambda: set_tab("predictor")).classes("ui-btn font-head text-[10px] font-bold w-full justify-center px-1 py-1.5")
-                        side_hist_btn = ui.button("", on_click=lambda: set_tab("history")).classes("ui-btn font-head text-[10px] font-bold w-full justify-center px-1 py-1.5")
+                side_tabs_col = ui.column().classes("w-full gap-1.5 items-center")
+                with side_tabs_col:
+                    side_pred_btn = ui.button("", on_click=lambda: set_tab("predictor")).classes("ui-btn font-head text-[10px] font-bold w-full justify-center px-1 py-1.5")
+                    side_hist_btn = ui.button("", on_click=lambda: set_tab("history")).classes("ui-btn font-head text-[10px] font-bold w-full justify-center px-1 py-1.5")
 
-                    ui.separator().classes("my-0.5 opacity-30")
-                    lang_btn = ui.button("", on_click=lambda: toggle_lang()).classes("ui-btn font-mono-num text-[10px] font-bold w-full justify-center px-1 py-1.5")
+                ui.separator().classes("my-0.5 opacity-30")
+                lang_btn = ui.button("", on_click=lambda: toggle_lang()).classes("ui-btn font-mono-num text-[10px] font-bold w-full justify-center px-1 py-1.5")
 
-                right_col = ui.column().classes("flex-1 min-w-0 max-w-full overflow-x-hidden gap-3 sm:gap-4")
-                with right_col:
-                    pred_panel = ui.column().classes("w-full p-4 sm:p-6 rounded-2xl gap-3 sm:gap-4 tab-panel")
-                    with pred_panel:
-                        sec1_title_lbl = ui.label("").classes("font-head text-lg sm:text-xl font-bold")
-                        sec1_step_lbl = ui.label("").classes("text-xs sm:text-sm")
+            right_col = ui.column().classes("flex-1 min-w-0 max-w-full overflow-x-hidden gap-3 sm:gap-4")
+            with right_col:
+                pred_panel = ui.column().classes("w-full p-4 sm:p-6 rounded-2xl gap-3 sm:gap-4 tab-panel items-stretch")
+                with pred_panel:
+                    sec1_title_lbl = ui.label("").classes("font-head text-lg sm:text-xl font-bold")
+                    sec1_step_lbl = ui.label("").classes("text-xs sm:text-sm")
 
-                        def _toggle_fare(e):
-                            if e.value:
-                                fare_in.value = "0"
-                                fare_in.disable()
+                    def _toggle_fare(e):
+                        if e.value:
+                            fare_in.value = "0"
+                            fare_in.disable()
+                        else:
+                            fare_in.enable()
+
+                    def _toggle_load(e):
+                        if e.value:
+                            load_in.value = "0"
+                            load_in.disable()
+                        else:
+                            load_in.enable()
+
+                    with ui.grid(columns=2).classes("w-full gap-3 sm:gap-4 items-start"):
+                        total_in = ui.input(value="").props("outlined dense").classes("w-full font-mono-num")
+                        days_in = ui.input(value="").props("outlined dense").classes("w-full font-mono-num")
+
+                        with ui.column().classes("w-full gap-0.5"):
+                            fare_in = ui.input(value="").props("outlined dense").classes("w-full font-mono-num")
+                            no_fare_cb = ui.checkbox("Naka-boarding house / Hindi namamasahe (₱0)", on_change=_toggle_fare).props("dense").classes("text-xs pt-0.5 pl-1")
+
+                        with ui.column().classes("w-full gap-0.5"):
+                            load_in = ui.input(value="").props("outlined dense").classes("w-full font-mono-num")
+                            no_load_cb = ui.checkbox("May WiFi / Hindi nagloload (₱0)", on_change=_toggle_load).props("dense").classes("text-xs pt-0.5 pl-1")
+
+                    strip_box = ui.column().classes("pred-full-block w-full p-3 rounded-xl gap-2")
+                    with strip_box:
+                        with ui.row().classes("items-center gap-2 flex-wrap"):
+                            predict_btn = ui.button("", on_click=lambda: on_predict()).classes("ui-btn font-head font-bold px-3 sm:px-4 py-2 text-xs sm:text-sm")
+                            retrain_btn = ui.button("", on_click=lambda: on_retrain_model()).classes("ui-btn font-head text-xs font-bold px-3 py-2")
+                        guide_lbl = ui.label("").classes("font-mono-num text-xs sm:text-sm font-bold")
+
+                    alert_box = ui.column().classes("pred-full-block w-full p-3 rounded-xl gap-1")
+                    with alert_box:
+                        alert_lbl = ui.label("").classes("text-xs font-bold")
+
+                    acc_alloc_wrap = ui.column().classes("pred-full-block w-full p-3 sm:p-4 rounded-2xl gap-2.5")
+                    with acc_alloc_wrap:
+                        acc_alloc_toggle = ui.button(on_click=lambda: toggle_accordion("acc_allocation_open")).props("flat no-caps align=left").classes("acc-header-btn w-full p-0")
+                        with acc_alloc_toggle:
+                            with ui.row().classes("w-full items-center justify-between gap-2"):
+                                bd_title_lbl = ui.label("").classes("font-head text-xs sm:text-sm font-bold uppercase tracking-wider")
+                                acc_alloc_icon = ui.icon("expand_more").classes("acc-chevron text-lg")
+                        acc_alloc_body = ui.column().classes("w-full gap-2")
+                        with acc_alloc_body:
+                            with ui.grid(columns=2).classes("w-full gap-2 font-mono-num text-xs font-bold"):
+                                bd_fare_lbl = ui.label("")
+                                bd_load_lbl = ui.label("")
+                                bd_food_lbl = ui.label("")
+                                bd_proj_lbl = ui.label("")
+
+                    acc_tips_wrap = ui.column().classes("pred-full-block w-full p-3 sm:p-4 rounded-2xl gap-2.5")
+                    with acc_tips_wrap:
+                        acc_tips_toggle = ui.button(on_click=lambda: toggle_accordion("acc_tips_open")).props("flat no-caps align=left").classes("acc-header-btn w-full p-0")
+                        with acc_tips_toggle:
+                            with ui.row().classes("w-full items-center justify-between gap-2"):
+                                tips_title_lbl = ui.label("").classes("font-head text-sm font-bold")
+                                acc_tips_icon = ui.icon("expand_more").classes("acc-chevron text-lg")
+                        acc_tips_body = ui.column().classes("w-full gap-1.5")
+                        with acc_tips_body:
+                            tips_list_col = ui.column().classes("w-full gap-1.5")
+
+                    acc_limits_wrap = ui.column().classes("pred-full-block w-full p-3 sm:p-4 rounded-2xl gap-2.5")
+                    with acc_limits_wrap:
+                        acc_limits_toggle = ui.button(on_click=lambda: toggle_accordion("acc_limits_open")).props("flat no-caps align=left").classes("acc-header-btn w-full p-0")
+                        with acc_limits_toggle:
+                            with ui.row().classes("w-full items-center justify-between gap-2"):
+                                limits_acc_lbl = ui.label("").classes("font-head text-sm font-bold")
+                                acc_limits_icon = ui.icon("expand_more").classes("acc-chevron text-lg")
+                        acc_limits_body = ui.grid(columns=3).classes("w-full gap-2 sm:gap-4")
+                        with acc_limits_body:
+                            c1_card = ui.column().classes("p-3 sm:p-4 rounded-2xl gap-1.5 sm:gap-2 showcase-card")
+                            with c1_card:
+                                c1_badge_lbl = ui.label("").classes("font-mono-num text-[10px] sm:text-[11px] font-bold px-2 py-0.5 sm:py-1 rounded")
+                                c1_title_lbl = ui.label("").classes("font-head text-sm sm:text-base font-bold")
+                                c1_sub_lbl = ui.label("").classes("text-[11px] sm:text-xs")
+                                custom_val_lbl = ui.label(f"₱{PRED_HOLDER['data']['custom_pred']:.2f}").classes("font-mono-num text-lg sm:text-2xl font-bold")
+
+                            c2_card = ui.column().classes("p-3 sm:p-4 rounded-2xl gap-1.5 sm:gap-2 showcase-card")
+                            with c2_card:
+                                c2_badge_lbl = ui.label("").classes("font-mono-num text-[10px] sm:text-[11px] font-bold px-2 py-0.5 sm:py-1 rounded")
+                                c2_title_lbl = ui.label("").classes("font-head text-sm sm:text-base font-bold")
+                                c2_sub_lbl = ui.label("").classes("text-[11px] sm:text-xs")
+                                ml_val_lbl = ui.label(f"₱{PRED_HOLDER['data']['ml_pred']:.2f}").classes("font-mono-num text-lg sm:text-2xl font-bold")
+
+                            c3_card = ui.column().classes("p-3 sm:p-4 rounded-2xl gap-1.5 sm:gap-2 showcase-card")
+                            with c3_card:
+                                c3_badge_lbl = ui.label("").classes("font-mono-num text-[10px] sm:text-[11px] font-bold px-2 py-0.5 sm:py-1 rounded")
+                                c3_title_lbl = ui.label("").classes("font-head text-sm sm:text-base font-bold")
+                                c3_sub_lbl = ui.label("").classes("text-[11px] sm:text-xs")
+                                hybrid_val_lbl = ui.label(f"₱{PRED_HOLDER['data']['hybrid_pred']:.2f}").classes("font-mono-num text-xl sm:text-3xl font-bold")
+
+                hist_panel = ui.column().classes("w-full p-4 sm:p-6 rounded-2xl gap-3 tab-panel items-stretch")
+                with hist_panel:
+                    sec4_title_lbl = ui.label("").classes("font-head text-lg sm:text-xl font-bold")
+                    sec4_note_lbl = ui.label("").classes("text-xs sm:text-sm")
+
+                    mae_box = ui.row().classes("w-full p-3 rounded-xl items-center justify-between gap-2 flex-wrap")
+                    with mae_box:
+                        mae_lbl = ui.label("").classes("font-mono-num text-xs font-bold")
+                        with ui.row().classes("items-center gap-2"):
+                            refresh_hist_btn = ui.button("", on_click=lambda: refresh_history_ui()).classes("ui-btn font-head text-xs font-bold px-3 py-1")
+                            delete_all_btn = ui.button("", on_click=lambda: handle_delete_all()).classes("ui-btn font-head text-xs font-bold px-3 py-1")
+
+                    def open_actual_dialog(row_data: dict):
+                        if not isinstance(row_data, dict) or row_data.get("id") is None:
+                            return
+                        actual_target["id"] = int(row_data["id"])
+                        cur_val = row_data.get("actual_spent")
+                        actual_input.value = "" if cur_val in (None, "", "None") else str(cur_val)
+                        actual_dialog.open()
+
+                    def submit_actual_spent():
+                        rec_id = actual_target.get("id")
+                        if rec_id is None:
+                            return
+                        try:
+                            val = float(actual_input.value)
+                            if val < 0:
+                                raise ValueError("Negative value")
+                        except (ValueError, TypeError):
+                            ui.notify(tr()["status_err"], type="negative")
+                            return
+
+                        try:
+                            update_actual_spent(rec_id, val)
+                            actual_dialog.close()
+                            ui.notify(f"Saved actual spent ₱{val:.2f} for #{rec_id}", type="positive")
+                            refresh_history_ui()
+                        except Exception as e:
+                            ui.notify(f"Actual spent save error: {e}", type="negative")
+
+                    def handle_delete_row(row_data: dict):
+                        if not isinstance(row_data, dict):
+                            return
+                        rec_id = row_data.get("id")
+                        if rec_id is None:
+                            return
+                        try:
+                            delete_prediction(int(rec_id))
+                            ui.notify(f"Deleted record #{rec_id}", type="positive")
+                            refresh_history_ui()
+                        except Exception as e:
+                            ui.notify(f"Delete error: {e}", type="negative")
+
+                    def handle_delete_all():
+                        try:
+                            clear_all_predictions()
+                            STATE["session_computed_count"] = 0
+                            ui.notify("Deleted all history records", type="positive")
+                            refresh_history_ui()
+                        except Exception as e:
+                            ui.notify(f"Delete all error: {e}", type="negative")
+
+                    history_columns = [
+                        {"name": "id", "label": "ID", "field": "id", "align": "left"},
+                        {"name": "total_budget", "label": "Weekly Baon (₱)", "field": "total_budget", "align": "right"},
+                        {"name": "days", "label": "School Days", "field": "days", "align": "right"},
+                        {"name": "hybrid_pred", "label": "Daily Limit (₱)", "field": "hybrid_pred", "align": "right"},
+                        {"name": "actual_spent", "label": "Actual (₱)", "field": "actual_spent_disp", "align": "right"},
+                        {"name": "abs_err", "label": "Diff (₱)", "field": "abs_err_disp", "align": "right"},
+                        {"name": "created_at", "label": "Saved At", "field": "created_at", "align": "left"},
+                        {"name": "actions", "label": "Action", "field": "actions", "align": "center"},
+                    ]
+                    history_table = ui.table(columns=history_columns, rows=[], row_key="id").classes("w-full font-mono-num")
+                    history_table.add_slot(
+                        "body-cell-actions",
+                        """
+                        <q-td :props="props">
+                            <q-btn
+                                flat
+                                dense
+                                color="cyan"
+                                icon="edit"
+                                label="Actual"
+                                @click="$parent.$emit('log_actual', props.row)"
+                            />
+                            <q-btn
+                                flat
+                                dense
+                                color="negative"
+                                icon="delete"
+                                label="Delete"
+                                @click="$parent.$emit('delete_row', props.row)"
+                            />
+                        </q-td>
+                        """,
+                    )
+                    history_table.on("log_actual", lambda e: open_actual_dialog(e.args))
+                    history_table.on("delete_row", lambda e: handle_delete_row(e.args))
+
+                    def refresh_history_ui():
+                        d = tr()
+                        if STATE["session_computed_count"] <= 0:
+                            history_table.rows = []
+                            history_table.update()
+                            mae_lbl.text = d["mae_empty"]
+                            return
+
+                        try:
+                            rows = get_history(limit=50)
+                            formatted_rows = []
+                            abs_errors = []
+                            for r in rows:
+                                item = dict(r)
+                                if "created_at" in item and item["created_at"] is not None:
+                                    item["created_at"] = str(item["created_at"])
+
+                                act_raw = item.get("actual_spent")
+                                hyb_raw = item.get("hybrid_pred")
+                                if act_raw is not None and str(act_raw) != "":
+                                    act_f = float(act_raw)
+                                    item["actual_spent_disp"] = f"₱{act_f:.2f}"
+                                    if hyb_raw is not None:
+                                        err_f = abs(float(hyb_raw) - act_f)
+                                        abs_errors.append(err_f)
+                                        item["abs_err_disp"] = f"₱{err_f:.2f}"
+                                    else:
+                                        item["abs_err_disp"] = "-"
+                                else:
+                                    item["actual_spent_disp"] = "-"
+                                    item["abs_err_disp"] = "-"
+
+                                formatted_rows.append(item)
+
+                            history_table.rows = formatted_rows
+                            history_table.update()
+
+                            if abs_errors:
+                                mae_val = sum(abs_errors) / len(abs_errors)
+                                mae_lbl.text = d["mae_val"](mae_val, len(abs_errors))
                             else:
-                                fare_in.enable()
-
-                        def _toggle_load(e):
-                            if e.value:
-                                load_in.value = "0"
-                                load_in.disable()
-                            else:
-                                load_in.enable()
-
-                        with ui.grid(columns=2).classes("w-full gap-3 sm:gap-4 items-start"):
-                            total_in = ui.input(value="").props("outlined dense").classes("w-full font-mono-num")
-                            days_in = ui.input(value="").props("outlined dense").classes("w-full font-mono-num")
-
-                            with ui.column().classes("w-full gap-0.5"):
-                                fare_in = ui.input(value="").props("outlined dense").classes("w-full font-mono-num")
-                                no_fare_cb = ui.checkbox("Naka-BH / Hindi namamasahe (?0)", on_change=_toggle_fare).props("dense").classes("text-xs pt-0.5 pl-1")
-
-                            with ui.column().classes("w-full gap-0.5"):
-                                load_in = ui.input(value="").props("outlined dense").classes("w-full font-mono-num")
-                                no_load_cb = ui.checkbox("May WiFi / Hindi nagloload (?0)", on_change=_toggle_load).props("dense").classes("text-xs pt-0.5 pl-1")
-
-                                strip_box = ui.row().classes("w-full p-3 rounded-xl items-center justify-between gap-3 flex-wrap")
-                                with strip_box:
-                                    with ui.row().classes("items-center gap-2 flex-wrap"):
-                                        predict_btn = ui.button("", on_click=lambda: on_predict()).classes("ui-btn font-head font-bold px-3 sm:px-4 py-2 text-xs sm:text-sm")
-                                        retrain_btn = ui.button("", on_click=lambda: on_retrain_model()).classes("ui-btn font-head text-xs font-bold px-3 py-2")
-                                    guide_lbl = ui.label("").classes("font-mono-num text-xs sm:text-sm font-bold")
-
-                                alert_box = ui.row().classes("w-full p-3 rounded-xl items-center gap-2")
-                                with alert_box:
-                                    alert_lbl = ui.label("").classes("text-xs font-bold")
-
-                                acc_alloc_wrap = ui.column().classes("w-full p-3 sm:p-4 rounded-2xl gap-2.5")
-                                with acc_alloc_wrap:
-                                    acc_alloc_toggle = ui.button(on_click=lambda: toggle_accordion("acc_allocation_open")).props("flat no-caps align=left").classes("acc-header-btn w-full p-0")
-                                    with acc_alloc_toggle:
-                                        with ui.row().classes("w-full items-center justify-between gap-2"):
-                                            bd_title_lbl = ui.label("").classes("font-head text-xs sm:text-sm font-bold uppercase tracking-wider")
-                                            acc_alloc_icon = ui.icon("expand_more").classes("acc-chevron text-lg")
-                                    acc_alloc_body = ui.column().classes("w-full gap-2")
-                                    with acc_alloc_body:
-                                        with ui.grid(columns=2).classes("w-full gap-2 font-mono-num text-xs font-bold"):
-                                            bd_fare_lbl = ui.label("")
-                                            bd_load_lbl = ui.label("")
-                                            bd_food_lbl = ui.label("")
-                                            bd_proj_lbl = ui.label("")
-
-                                acc_tips_wrap = ui.column().classes("w-full p-3 sm:p-4 rounded-2xl gap-2.5")
-                                with acc_tips_wrap:
-                                    acc_tips_toggle = ui.button(on_click=lambda: toggle_accordion("acc_tips_open")).props("flat no-caps align=left").classes("acc-header-btn w-full p-0")
-                                    with acc_tips_toggle:
-                                        with ui.row().classes("w-full items-center justify-between gap-2"):
-                                            tips_title_lbl = ui.label("").classes("font-head text-sm font-bold")
-                                            acc_tips_icon = ui.icon("expand_more").classes("acc-chevron text-lg")
-                                    acc_tips_body = ui.column().classes("w-full gap-1.5")
-                                    with acc_tips_body:
-                                        tips_list_col = ui.column().classes("w-full gap-1.5")
-
-                                acc_limits_wrap = ui.column().classes("w-full p-3 sm:p-4 rounded-2xl gap-2.5")
-                                with acc_limits_wrap:
-                                    acc_limits_toggle = ui.button(on_click=lambda: toggle_accordion("acc_limits_open")).props("flat no-caps align=left").classes("acc-header-btn w-full p-0")
-                                    with acc_limits_toggle:
-                                        with ui.row().classes("w-full items-center justify-between gap-2"):
-                                            limits_acc_lbl = ui.label("").classes("font-head text-sm font-bold")
-                                            acc_limits_icon = ui.icon("expand_more").classes("acc-chevron text-lg")
-                                    acc_limits_body = ui.grid(columns=3).classes("w-full gap-2 sm:gap-4")
-                                    with acc_limits_body:
-                                        c1_card = ui.column().classes("p-3 sm:p-4 rounded-2xl gap-1.5 sm:gap-2 showcase-card")
-                                        with c1_card:
-                                            c1_badge_lbl = ui.label("").classes("font-mono-num text-[10px] sm:text-[11px] font-bold px-2 py-0.5 sm:py-1 rounded")
-                                            c1_title_lbl = ui.label("").classes("font-head text-sm sm:text-base font-bold")
-                                            c1_sub_lbl = ui.label("").classes("text-[11px] sm:text-xs")
-                                            custom_val_lbl = ui.label(f"₱{PRED_HOLDER['data']['custom_pred']:.2f}").classes("font-mono-num text-lg sm:text-2xl font-bold")
-
-                                        c2_card = ui.column().classes("p-3 sm:p-4 rounded-2xl gap-1.5 sm:gap-2 showcase-card")
-                                        with c2_card:
-                                            c2_badge_lbl = ui.label("").classes("font-mono-num text-[10px] sm:text-[11px] font-bold px-2 py-0.5 sm:py-1 rounded")
-                                            c2_title_lbl = ui.label("").classes("font-head text-sm sm:text-base font-bold")
-                                            c2_sub_lbl = ui.label("").classes("text-[11px] sm:text-xs")
-                                            ml_val_lbl = ui.label(f"₱{PRED_HOLDER['data']['ml_pred']:.2f}").classes("font-mono-num text-lg sm:text-2xl font-bold")
-
-                                        c3_card = ui.column().classes("p-3 sm:p-4 rounded-2xl gap-1.5 sm:gap-2 showcase-card")
-                                        with c3_card:
-                                            c3_badge_lbl = ui.label("").classes("font-mono-num text-[10px] sm:text-[11px] font-bold px-2 py-0.5 sm:py-1 rounded")
-                                            c3_title_lbl = ui.label("").classes("font-head text-sm sm:text-base font-bold")
-                                            c3_sub_lbl = ui.label("").classes("text-[11px] sm:text-xs")
-                                            hybrid_val_lbl = ui.label(f"₱{PRED_HOLDER['data']['hybrid_pred']:.2f}").classes("font-mono-num text-xl sm:text-3xl font-bold")
-
-                                            hist_panel = ui.column().classes("w-full p-4 sm:p-6 rounded-2xl gap-3 tab-panel")
-                                            with hist_panel:
-                                                sec4_title_lbl = ui.label("").classes("font-head text-lg sm:text-xl font-bold")
-                                                sec4_note_lbl = ui.label("").classes("text-xs sm:text-sm")
-
-                                                mae_box = ui.row().classes("w-full p-3 rounded-xl items-center justify-between gap-2 flex-wrap")
-                                                with mae_box:
-                                                    mae_lbl = ui.label("").classes("font-mono-num text-xs font-bold")
-                                                    with ui.row().classes("items-center gap-2"):
-                                                        refresh_hist_btn = ui.button("", on_click=lambda: refresh_history_ui()).classes("ui-btn font-head text-xs font-bold px-3 py-1")
-                                                        delete_all_btn = ui.button("", on_click=lambda: handle_delete_all()).classes("ui-btn font-head text-xs font-bold px-3 py-1")
-
-                                                def open_actual_dialog(row_data: dict):
-                                                    if not isinstance(row_data, dict) or row_data.get("id") is None:
-                                                        return
-                                                    actual_target["id"] = int(row_data["id"])
-                                                    cur_val = row_data.get("actual_spent")
-                                                    actual_input.value = "" if cur_val in (None, "", "None") else str(cur_val)
-                                                    actual_dialog.open()
-
-                                                def submit_actual_spent():
-                                                    rec_id = actual_target.get("id")
-                                                    if rec_id is None:
-                                                        return
-                                                    try:
-                                                        val = float(actual_input.value)
-                                                        if val < 0:
-                                                            raise ValueError("Negative value")
-                                                    except (ValueError, TypeError):
-                                                        ui.notify(tr()["status_err"], type="negative")
-                                                        return
-
-                                                    try:
-                                                        update_actual_spent(rec_id, val)
-                                                        actual_dialog.close()
-                                                        ui.notify(f"Saved actual spent ₱{val:.2f} for #{rec_id}", type="positive")
-                                                        refresh_history_ui()
-                                                    except Exception as e:
-                                                        ui.notify(f"Actual spent save error: {e}", type="negative")
-
-                                                def handle_delete_row(row_data: dict):
-                                                    if not isinstance(row_data, dict):
-                                                        return
-                                                    rec_id = row_data.get("id")
-                                                    if rec_id is None:
-                                                        return
-                                                    try:
-                                                        delete_prediction(int(rec_id))
-                                                        ui.notify(f"Deleted record #{rec_id}", type="positive")
-                                                        refresh_history_ui()
-                                                    except Exception as e:
-                                                        ui.notify(f"Delete error: {e}", type="negative")
-
-                                                def handle_delete_all():
-                                                    try:
-                                                        clear_all_predictions()
-                                                        STATE["session_computed_count"] = 0
-                                                        ui.notify("Deleted all history records", type="positive")
-                                                        refresh_history_ui()
-                                                    except Exception as e:
-                                                        ui.notify(f"Delete all error: {e}", type="negative")
-
-                                                history_columns = [
-                                                    {"name": "id", "label": "ID", "field": "id", "align": "left"},
-                                                    {"name": "total_budget", "label": "Weekly Baon (₱)", "field": "total_budget", "align": "right"},
-                                                    {"name": "days", "label": "School Days", "field": "days", "align": "right"},
-                                                    {"name": "hybrid_pred", "label": "Daily Limit (₱)", "field": "hybrid_pred", "align": "right"},
-                                                    {"name": "actual_spent", "label": "Actual (₱)", "field": "actual_spent_disp", "align": "right"},
-                                                    {"name": "abs_err", "label": "Diff (₱)", "field": "abs_err_disp", "align": "right"},
-                                                    {"name": "created_at", "label": "Saved At", "field": "created_at", "align": "left"},
-                                                    {"name": "actions", "label": "Action", "field": "actions", "align": "center"},
-                                                ]
-                                                history_table = ui.table(columns=history_columns, rows=[], row_key="id").classes("w-full font-mono-num")
-                                                history_table.add_slot(
-                                                    "body-cell-actions",
-                                                    """
-                                                    <q-td :props="props">
-                                                        <q-btn
-                                                            flat
-                                                            dense
-                                                            color="cyan"
-                                                            icon="edit"
-                                                            label="Actual"
-                                                            @click="$parent.$emit('log_actual', props.row)"
-                                                        />
-                                                        <q-btn
-                                                            flat
-                                                            dense
-                                                            color="negative"
-                                                            icon="delete"
-                                                            label="Delete"
-                                                            @click="$parent.$emit('delete_row', props.row)"
-                                                        />
-                                                    </q-td>
-                                                    """,
-                                                )
-                                                history_table.on("log_actual", lambda e: open_actual_dialog(e.args))
-                                                history_table.on("delete_row", lambda e: handle_delete_row(e.args))
-
-                                                def refresh_history_ui():
-                                                    d = tr()
-                                                    if STATE["session_computed_count"] <= 0:
-                                                        history_table.rows = []
-                                                        history_table.update()
-                                                        mae_lbl.text = d["mae_empty"]
-                                                        return
-
-                                                    try:
-                                                        rows = get_history(limit=50)
-                                                        formatted_rows = []
-                                                        abs_errors = []
-                                                        for r in rows:
-                                                            item = dict(r)
-                                                            if "created_at" in item and item["created_at"] is not None:
-                                                                item["created_at"] = str(item["created_at"])
-
-                                                            act_raw = item.get("actual_spent")
-                                                            hyb_raw = item.get("hybrid_pred")
-                                                            if act_raw is not None and str(act_raw) != "":
-                                                                act_f = float(act_raw)
-                                                                item["actual_spent_disp"] = f"₱{act_f:.2f}"
-                                                                if hyb_raw is not None:
-                                                                    err_f = abs(float(hyb_raw) - act_f)
-                                                                    abs_errors.append(err_f)
-                                                                    item["abs_err_disp"] = f"₱{err_f:.2f}"
-                                                                else:
-                                                                    item["abs_err_disp"] = "-"
-                                                            else:
-                                                                item["actual_spent_disp"] = "-"
-                                                                item["abs_err_disp"] = "-"
-
-                                                            formatted_rows.append(item)
-
-                                                        history_table.rows = formatted_rows
-                                                        history_table.update()
-
-                                                        if abs_errors:
-                                                            mae_val = sum(abs_errors) / len(abs_errors)
-                                                            mae_lbl.text = d["mae_val"](mae_val, len(abs_errors))
-                                                        else:
-                                                            mae_lbl.text = d["mae_empty"]
-                                                    except Exception as e:
-                                                        ui.notify(f"History load error: {e}", type="negative")
-
-                                    def trigger_tab_anim(active_panel, inactive_panel):
-                                        active_panel.visible = True
-                                        inactive_panel.visible = False
-                                        active_panel.classes(remove="tab-panel")
-                                        ui.timer(0.01, lambda: active_panel.classes(add="tab-panel"), once=True)
-
-                                    def _sync_accordion_icon(icon_el, is_open: bool, color_hex: str):
-                                        icon_el.style(f"color: {color_hex};")
-                                        if is_open:
-                                            icon_el.classes(remove="acc-chevron-collapsed")
-                                        else:
-                                            icon_el.classes(add="acc-chevron-collapsed")
-
-                                    def _recalculate_current_view(retrain: bool = False) -> bool:
-                                        global ML_WEIGHTS
-                                        d = tr()
-                                        if retrain:
-                                            ML_WEIGHTS = load_or_train_weights(force_retrain=True)
-                                        try:
-                                            tot_val = float((total_in.value or "").strip() or 1000.0)
-                                            days_val = int(float((days_in.value or "").strip() or 5))
-                                            fare_val = float((fare_in.value or "").strip() or 0.0)
-                                            load_val = float((load_in.value or "").strip() or 0.0)
-                                            res = compute_single_prediction(tot_val, days_val, fare_val, load_val)
-                                        except ValueError:
-                                            apply_ui(status_msg=d["status_err"])
-                                            return False
-
-                                        PRED_HOLDER["data"] = res
-                                        return True
-
-                                    def apply_ui(status_msg: str | None = None, animate_tab: bool = False):
-                                        d = tr()
-                                        p = pal()
-                                        r_now = PRED_HOLDER["data"]
-                                        dark_view.value = STATE["dark"]
-                                        ui.query("body").style(f"background-color: {p['page_bg']}; color: {p['text_main']};")
-
-                                        is_pred = STATE["tab"] == "predictor"
-                                        if animate_tab:
-                                            if is_pred:
-                                                trigger_tab_anim(pred_panel, hist_panel)
-                                            else:
-                                                trigger_tab_anim(hist_panel, pred_panel)
-                                        else:
-                                            pred_panel.visible = is_pred
-                                            hist_panel.visible = not is_pred
-
-                                        expanded = bool(STATE["nav_expanded"])
-                                        if expanded:
-                                            side_box.classes(remove="p-1.5 items-center", add="tab-rail-expanded p-3.5 sm:p-4 items-stretch")
-                                        else:
-                                            side_box.classes(remove="tab-rail-expanded p-3.5 sm:p-4 items-stretch", add="p-1.5 items-center")
-
-                                        side_box.style(f"background-color: {p['hero_bg']}; border: 1.5px solid {p['hero_border']};")
-                                        nav_top_row.classes(
-                                            remove="justify-center justify-between flex-col flex-row",
-                                            add="flex-row justify-between" if expanded else "flex-col justify-center",
-                                        )
-                                        brand_lbl.text = d["brand"] if expanded else d["brand_sign"]
-                                        brand_lbl.style(f"color: {p['gold']};")
-                                        toggle_nav_btn.text = d["collapse_btn"] if expanded else d["expand_btn"]
-                                        toggle_nav_btn.style(f"background-color: {p['nav_bg']} !important; color: {p['accent']} !important; border: 1px solid {p['accent']};")
-
-                                        side_tabs_col.classes(remove="items-center items-stretch", add="items-stretch" if expanded else "items-center")
-                                        side_pred_btn.text = d["tab_pred"] if expanded else d["tab_pred_mini"]
-                                        side_hist_btn.text = d["tab_hist"] if expanded else d["tab_hist_mini"]
-                                        side_pred_btn.classes(remove="justify-center justify-start px-1 px-3", add="justify-start px-3" if expanded else "justify-center px-1")
-                                        side_hist_btn.classes(remove="justify-center justify-start px-1 px-3", add="justify-start px-3" if expanded else "justify-center px-1")
-
-                                        pred_active_style = f"background-color: {p['active_bg']} !important; color: #FFFFFF !important; border: 1px solid {p['accent']};"
-                                        pred_inactive_style = f"background-color: {p['nav_bg']} !important; color: {'#FFFFFF' if STATE['dark'] else p['text_main']} !important; border: 1px solid {p['sub_border']};"
-                                        hist_active_style = f"background-color: {p['active_bg']} !important; color: #FFFFFF !important; border: 1px solid {p['accent']};"
-                                        hist_inactive_style = f"background-color: {p['nav_bg']} !important; color: {'#FFFFFF' if STATE['dark'] else p['text_main']} !important; border: 1px solid {p['sub_border']};"
-
-                                        side_pred_btn.style(pred_active_style if is_pred else pred_inactive_style)
-                                        side_hist_btn.style(hist_active_style if not is_pred else hist_inactive_style)
-
-                                        title_card.style(f"background-color: {p['hero_bg']}; border: 1.5px solid {p['hero_border']};")
-                                        pred_panel.style(f"background-color: {p['card_bg']}; border: 1px solid {p['card_border']};")
-                                        hist_panel.style(f"background-color: {p['card_bg']}; border: 1px solid {p['card_border']};")
-                                        strip_box.style(f"background-color: {p['strip_bg']}; border: 1px solid {p['sub_border']};")
-                                        acc_alloc_wrap.style(f"background-color: {p['sub_bg']}; border: 1px solid {p['sub_border']};")
-                                        acc_tips_wrap.style(f"background-color: {p['sub_bg']}; border: 1.5px solid {p['accent']};")
-                                        acc_limits_wrap.style(f"background-color: {p['card_bg']}; border: 1px solid {p['sub_border']};")
-                                        mae_box.style(f"background-color: {p['sub_bg']}; border: 1px solid {p['sub_border']};")
-                                        mae_lbl.style(f"color: {p['accent']};")
-
-                                        alloc_open = bool(STATE["acc_allocation_open"])
-                                        acc_alloc_body.visible = alloc_open
-                                        _sync_accordion_icon(acc_alloc_icon, alloc_open, p["accent"])
-
-                                        tips_open = bool(STATE["acc_tips_open"])
-                                        acc_tips_body.visible = tips_open
-                                        _sync_accordion_icon(acc_tips_icon, tips_open, p["gold"])
-
-                                        limits_open = bool(STATE["acc_limits_open"])
-                                        acc_limits_body.visible = limits_open
-                                        _sync_accordion_icon(acc_limits_icon, limits_open, p["accent"])
-
-                                        alert_level = r_now.get("alert_level", "safe")
-                                        if alert_level == "high_fixed":
-                                            alert_box.style(f"background-color: {p['bad_bg']}; border: 1px solid {p['bad_fg']};")
-                                            alert_lbl.style(f"color: {p['bad_fg']};")
-                                            alert_lbl.text = d["alert_high_fixed"](r_now)
-                                        elif alert_level == "over":
-                                            alert_box.style(f"background-color: {p['bad_bg']}; border: 1px solid {p['bad_fg']};")
-                                            alert_lbl.style(f"color: {p['bad_fg']};")
-                                            alert_lbl.text = d["alert_over"](r_now)
-                                        elif alert_level == "tight":
-                                            alert_box.style(f"background-color: {p['warn_bg']}; border: 1px solid {p['warn_fg']};")
-                                            alert_lbl.style(f"color: {p['warn_fg']};")
-                                            alert_lbl.text = d["alert_tight"](r_now)
-                                        else:
-                                            alert_box.style(f"background-color: {p['ok_bg']}; border: 1px solid {p['ok_fg']};")
-                                            alert_lbl.style(f"color: {p['ok_fg']};")
-                                            alert_lbl.text = d["alert_safe"](r_now)
-
-                                        bd_title_lbl.text = d["bd_title"]
-                                        bd_title_lbl.style(f"color: {p['text_sub']};")
-                                        bd_fare_lbl.text = d["bd_fare"](r_now)
-                                        bd_fare_lbl.style(f"color: {p['text_main']};")
-                                        bd_load_lbl.text = d["bd_load"](r_now)
-                                        bd_load_lbl.style(f"color: {p['text_main']};")
-                                        bd_food_lbl.text = d["bd_food"](r_now)
-                                        bd_food_lbl.style(f"color: {p['accent']};")
-                                        bd_proj_lbl.text = d["bd_proj"](r_now)
-                                        bd_proj_lbl.style(f"color: {p['gold']};")
-
-                                        tips_title_lbl.text = d["tips_title"]
-                                        tips_title_lbl.style(f"color: {p['gold']};")
-                                        tips_list_col.clear()
-                                        with tips_list_col:
-                                            for tip_line in build_tipid_advice(r_now, STATE["lang"]):
-                                                ui.label(tip_line).classes("text-xs leading-relaxed").style(f"color: {p['text_main']};")
-
-                                        limits_acc_lbl.text = d["limits_acc_title"]
-                                        limits_acc_lbl.style(f"color: {p['accent']};")
-
-                                        how_card.style(f"background-color: {p['card_bg']}; border: 1.5px solid {p['hero_border']}; color: {p['text_main']};")
-                                        for hbox in (how_box_1, how_box_2, how_box_3):
-                                            hbox.style(f"background-color: {p['sub_bg']}; border: 1px solid {p['sub_border']};")
-                                        how_title_lbl.text = d["how_title"]
-                                        how_title_lbl.style(f"color: {p['text_main']};")
-                                        how_s1_t.text = d["how_s1_t"]
-                                        how_s1_t.style(f"color: {p['accent']};")
-                                        how_s1_d.text = d["how_s1_d"]
-                                        how_s1_d.style(f"color: {p['text_main']};")
-                                        how_s2_t.text = d["how_s2_t"]
-                                        how_s2_t.style(f"color: {p['gold']};")
-                                        how_s2_d.text = d["how_s2_d"]
-                                        how_s2_d.style(f"color: {p['text_main']};")
-                                        how_s3_t.text = d["how_s3_t"]
-                                        how_s3_t.style(f"color: {p['accent']};")
-                                        how_s3_d.text = d["how_s3_d"]
-                                        how_s3_d.style(f"color: {p['text_main']};")
-                                        how_close_btn.text = d["how_close"]
-                                        how_close_btn.style(f"background-color: {p['active_bg']} !important; color: #FFFFFF !important;")
-
-                                        actual_card.style(f"background-color: {p['card_bg']}; border: 1.5px solid {p['hero_border']}; color: {p['text_main']};")
-                                        actual_title_lbl.text = d["actual_modal_title"]
-                                        actual_title_lbl.style(f"color: {p['text_main']};")
-                                        actual_input.props(f'label="{d["actual_modal_label"]}"')
-                                        actual_save_btn.text = d["actual_save_btn"]
-                                        actual_save_btn.style(f"background-color: {p['active_bg']} !important; color: #FFFFFF !important;")
-                                        actual_cancel_btn.text = d["actual_cancel_btn"]
-                                        actual_cancel_btn.style(f"background-color: {p['nav_bg']} !important; color: {p['text_main']} !important;")
-
-                                        c1_card.style(f"background-color: {p['sub_bg']}; border: 1px solid {p['sub_border']};")
-                                        c2_card.style(f"background-color: {p['sub_bg']}; border: 1px solid {p['sub_border']};")
-                                        c3_card.style(f"background-color: {p['hyb_bg']}; border: 1.5px solid {p['hyb_border']};")
-
-                                        toggle_fg = "#FFFFFF" if STATE["dark"] else p["text_main"]
-                                        mode_btn.text = d["mode_light_sign"] if STATE["dark"] else d["mode_dark_sign"]
-                                        mode_btn.style(
-                                            f"background-color: {p['nav_bg']} !important; color: {p['gold'] if STATE['dark'] else p['text_main']} !important; border: 1.5px solid {p['accent']};"
-                                        )
-
-                                        lang_btn.text = d["lang_btn"] if expanded else d["lang_sign"]
-                                        lang_btn.classes(remove="justify-center justify-start px-1 px-3", add="justify-start px-3" if expanded else "justify-center px-1")
-                                        lang_btn.style(f"background-color: {p['nav_bg']} !important; color: {toggle_fg} !important;")
-
-                                        how_btn.text = d["how_btn"]
-                                        how_btn.style(f"background-color: {p['nav_bg']} !important; color: {p['accent']} !important; border: 1px solid {p['accent']};")
-
-                                        hero_l1_lbl.text = d["hero_l1"]
-                                        hero_l1_lbl.style(f"color: {p['text_main']};")
-                                        hero_l2_lbl.text = d["hero_l2"]
-                                        hero_l2_lbl.style(f"color: {p['accent']};")
-                                        hero_sub_lbl.text = d["hero_sub"]
-                                        hero_sub_lbl.style(f"color: {p['text_sub']};")
-
-                                        status_lbl.text = status_msg if status_msg is not None else d["status_ready"]
-                                        status_lbl.style(f"color: {p['accent']};")
-
-                                        sec1_title_lbl.text = d["sec1_title"]
-                                        sec1_title_lbl.style(f"color: {p['text_main']};")
-                                        sec1_step_lbl.text = d["sec1_step"]
-                                        sec1_step_lbl.style(f"color: {p['text_sub']};")
-
-                                        total_in.props(f'label="{d["total"]}" placeholder="{d["ph_total"]}"')
-                                        days_in.props(f'label="{d["days"]}" placeholder="{d["ph_days"]}"')
-                                        fare_in.props(f'label="{d["fare"]}" placeholder="{d["ph_fare"]}"')
-                                        load_in.props(f'label="{d["load"]}" placeholder="{d["ph_load"]}"')
-                                        no_fare_cb.text = d["cb_no_fare"]
-                                        no_load_cb.text = d["cb_no_load"]
-
-                                        predict_btn.text = d["predict_btn"]
-                                        predict_btn.style(f"background-color: {p['cta_bg']} !important; color: {p['cta_fg']} !important;")
-
-                                        retrain_btn.text = d["retrain_btn"]
-                                        retrain_btn.style(f"background-color: {p['nav_bg']} !important; color: {p['accent']} !important; border: 1px solid {p['accent']};")
-
-                                        guide_lbl.text = d["guide"](r_now)
-                                        guide_lbl.style(f"color: {p['accent']};")
-
-                                        c1_badge_lbl.text = d["c1_badge"]
-                                        c2_badge_lbl.text = d["c2_badge"]
-                                        c3_badge_lbl.text = d["c3_badge"]
-                                        for b_lbl in (c1_badge_lbl, c2_badge_lbl, c3_badge_lbl):
-                                            b_lbl.style(f"background-color: {p['badge_bg']}; color: {p['accent']};")
-
-                                        c1_title_lbl.text = d["c1_title"]
-                                        c2_title_lbl.text = d["c2_title"]
-                                        c3_title_lbl.text = d["c3_title"]
-                                        for t_lbl in (c1_title_lbl, c2_title_lbl, c3_title_lbl):
-                                            t_lbl.style(f"color: {p['text_main']};")
-
-                                        c1_sub_lbl.text = d["c1_sub"]
-                                        c2_sub_lbl.text = d["c2_sub"]
-                                        c3_sub_lbl.text = d["c3_sub"]
-                                        for s_lbl in (c1_sub_lbl, c2_sub_lbl, c3_sub_lbl):
-                                            s_lbl.style(f"color: {p['text_sub']};")
-
-                                        custom_val_lbl.text = f"₱{r_now['custom_pred']:.2f}"
-                                        custom_val_lbl.style(f"color: {p['text_main']};")
-                                        ml_val_lbl.text = f"₱{r_now['ml_pred']:.2f}"
-                                        ml_val_lbl.style(f"color: {p['gold']};")
-                                        hybrid_val_lbl.text = f"₱{r_now['hybrid_pred']:.2f}"
-                                        hybrid_val_lbl.style(f"color: {p['accent']};")
-
-                                        sec4_title_lbl.text = d["sec4_title"]
-                                        sec4_title_lbl.style(f"color: {p['text_main']};")
-                                        sec4_note_lbl.text = d["sec4_note"]
-                                        sec4_note_lbl.style(f"color: {p['text_sub']};")
-                                        refresh_hist_btn.text = d["refresh_hist_btn"]
-                                        refresh_hist_btn.style(f"background-color: {p['active_bg']} !important; color: #FFFFFF !important;")
-                                        delete_all_btn.text = d["delete_all_btn"]
-                                        delete_all_btn.style(f"background-color: {p['bad_bg']} !important; color: {p['bad_fg']} !important; border: 1px solid {p['bad_fg']};")
-
-                                    def toggle_nav():
-                                        STATE["nav_expanded"] = not STATE["nav_expanded"]
-                                        apply_ui()
-
-                                    def toggle_accordion(state_key: str):
-                                        STATE[state_key] = not STATE[state_key]
-                                        apply_ui()
-
-                                    def set_tab(name: str):
-                                        STATE["tab"] = name
-                                        if name == "history":
-                                            refresh_history_ui()
-                                        apply_ui(animate_tab=True)
-
-                                    def toggle_lang():
-                                        STATE["lang"] = "en" if STATE["lang"] == "tl" else "tl"
-                                        refresh_history_ui()
-                                        apply_ui()
-
-                                    def toggle_mode():
-                                        STATE["dark"] = not STATE["dark"]
-                                        apply_ui()
-
-                                    def on_retrain_model():
-                                        if not _recalculate_current_view(retrain=True):
-                                            return
-                                        apply_ui(status_msg=tr()["status_retrained"])
-
-                                    def on_predict():
-                                        d = tr()
-                                        if not _recalculate_current_view(retrain=False):
-                                            return
-
-                                        res = PRED_HOLDER["data"]
-                                        try:
-                                            tot_val = float((total_in.value or "").strip() or 1000.0)
-                                            days_val = int(float((days_in.value or "").strip() or 5))
-                                            fare_val = float((fare_in.value or "").strip() or 0.0)
-                                            load_val = float((load_in.value or "").strip() or 0.0)
-                                            save_prediction({
-                                                "total_budget": tot_val,
-                                                "days": days_val,
-                                                "fare": fare_val,
-                                                "school_load": load_val,
-                                                "savings_pct": 0.0,
-                                                "prev_spent": 0.0,
-                                                "custom_pred": res["custom_pred"],
-                                                "ml_pred": res["ml_pred"],
-                                                "hybrid_pred": res["hybrid_pred"],
-                                            })
-                                            STATE["session_computed_count"] += 1
-                                            refresh_history_ui()
-                                        except Exception as e:
-                                            ui.notify(f"History save warning: {e}", type="warning")
-
-                                        apply_ui(status_msg=d["status_done"])
-
-                                    apply_ui()
-                                    refresh_history_ui()
+                                mae_lbl.text = d["mae_empty"]
+                        except Exception as e:
+                            ui.notify(f"History load error: {e}", type="negative")
+
+    def trigger_tab_anim(active_panel, inactive_panel):
+        active_panel.visible = True
+        inactive_panel.visible = False
+        active_panel.classes(remove="tab-panel")
+        ui.timer(0.01, lambda: active_panel.classes(add="tab-panel"), once=True)
+
+    def _sync_accordion_icon(icon_el, is_open: bool, color_hex: str):
+        icon_el.style(f"color: {color_hex};")
+        if is_open:
+            icon_el.classes(remove="acc-chevron-collapsed")
+        else:
+            icon_el.classes(add="acc-chevron-collapsed")
+
+    def _recalculate_current_view(retrain: bool = False) -> bool:
+        global ML_WEIGHTS
+        d = tr()
+        if retrain:
+            ML_WEIGHTS = load_or_train_weights(force_retrain=True)
+        try:
+            tot_val = float((total_in.value or "").strip() or 1000.0)
+            days_val = int(float((days_in.value or "").strip() or 5))
+            fare_val = float((fare_in.value or "").strip() or 0.0)
+            load_val = float((load_in.value or "").strip() or 0.0)
+            res = compute_single_prediction(tot_val, days_val, fare_val, load_val)
+        except ValueError:
+            apply_ui(status_msg=d["status_err"])
+            return False
+
+        PRED_HOLDER["data"] = res
+        return True
+
+    def apply_ui(status_msg: str | None = None, animate_tab: bool = False):
+        d = tr()
+        p = pal()
+        r_now = PRED_HOLDER["data"]
+        dark_view.value = STATE["dark"]
+        ui.query("body").style(f"background-color: {p['page_bg']}; color: {p['text_main']};")
+
+        is_pred = STATE["tab"] == "predictor"
+        if animate_tab:
+            if is_pred:
+                trigger_tab_anim(pred_panel, hist_panel)
+            else:
+                trigger_tab_anim(hist_panel, pred_panel)
+        else:
+            pred_panel.visible = is_pred
+            hist_panel.visible = not is_pred
+
+        expanded = bool(STATE["nav_expanded"])
+        if expanded:
+            side_box.classes(remove="p-1.5 items-center", add="tab-rail-expanded p-3.5 sm:p-4 items-stretch")
+        else:
+            side_box.classes(remove="tab-rail-expanded p-3.5 sm:p-4 items-stretch", add="p-1.5 items-center")
+
+        side_box.style(f"background-color: {p['hero_bg']}; border: 1.5px solid {p['hero_border']};")
+        nav_top_row.classes(
+            remove="justify-center justify-between flex-col flex-row",
+            add="flex-row justify-between" if expanded else "flex-col justify-center",
+        )
+        brand_lbl.text = d["brand"] if expanded else d["brand_sign"]
+        brand_lbl.style(f"color: {p['gold']};")
+        toggle_nav_btn.text = d["collapse_btn"] if expanded else d["expand_btn"]
+        toggle_nav_btn.style(f"background-color: {p['nav_bg']} !important; color: {p['accent']} !important; border: 1px solid {p['accent']};")
+
+        side_tabs_col.classes(remove="items-center items-stretch", add="items-stretch" if expanded else "items-center")
+        side_pred_btn.text = d["tab_pred"] if expanded else d["tab_pred_mini"]
+        side_hist_btn.text = d["tab_hist"] if expanded else d["tab_hist_mini"]
+        side_pred_btn.classes(remove="justify-center justify-start px-1 px-3", add="justify-start px-3" if expanded else "justify-center px-1")
+        side_hist_btn.classes(remove="justify-center justify-start px-1 px-3", add="justify-start px-3" if expanded else "justify-center px-1")
+
+        pred_active_style = f"background-color: {p['active_bg']} !important; color: #FFFFFF !important; border: 1px solid {p['accent']};"
+        pred_inactive_style = f"background-color: {p['nav_bg']} !important; color: {'#FFFFFF' if STATE['dark'] else p['text_main']} !important; border: 1px solid {p['sub_border']};"
+        hist_active_style = f"background-color: {p['active_bg']} !important; color: #FFFFFF !important; border: 1px solid {p['accent']};"
+        hist_inactive_style = f"background-color: {p['nav_bg']} !important; color: {'#FFFFFF' if STATE['dark'] else p['text_main']} !important; border: 1px solid {p['sub_border']};"
+
+        side_pred_btn.style(pred_active_style if is_pred else pred_inactive_style)
+        side_hist_btn.style(hist_active_style if not is_pred else hist_inactive_style)
+
+        title_card.style(f"background-color: {p['hero_bg']}; border: 1.5px solid {p['hero_border']};")
+        pred_panel.style(f"background-color: {p['card_bg']}; border: 1px solid {p['card_border']};")
+        hist_panel.style(f"background-color: {p['card_bg']}; border: 1px solid {p['card_border']};")
+        strip_box.style(f"background-color: {p['strip_bg']}; border: 1px solid {p['sub_border']};")
+        acc_alloc_wrap.style(f"background-color: {p['sub_bg']}; border: 1px solid {p['sub_border']};")
+        acc_tips_wrap.style(f"background-color: {p['sub_bg']}; border: 1.5px solid {p['accent']};")
+        acc_limits_wrap.style(f"background-color: {p['card_bg']}; border: 1px solid {p['sub_border']};")
+        mae_box.style(f"background-color: {p['sub_bg']}; border: 1px solid {p['sub_border']};")
+        mae_lbl.style(f"color: {p['accent']};")
+
+        alloc_open = bool(STATE["acc_allocation_open"])
+        acc_alloc_body.visible = alloc_open
+        _sync_accordion_icon(acc_alloc_icon, alloc_open, p["accent"])
+
+        tips_open = bool(STATE["acc_tips_open"])
+        acc_tips_body.visible = tips_open
+        _sync_accordion_icon(acc_tips_icon, tips_open, p["gold"])
+
+        limits_open = bool(STATE["acc_limits_open"])
+        acc_limits_body.visible = limits_open
+        _sync_accordion_icon(acc_limits_icon, limits_open, p["accent"])
+
+        alert_level = r_now.get("alert_level", "safe")
+        if alert_level == "high_fixed":
+            alert_box.style(f"background-color: {p['bad_bg']}; border: 1px solid {p['bad_fg']};")
+            alert_lbl.style(f"color: {p['bad_fg']};")
+            alert_lbl.text = d["alert_high_fixed"](r_now)
+        elif alert_level == "over":
+            alert_box.style(f"background-color: {p['bad_bg']}; border: 1px solid {p['bad_fg']};")
+            alert_lbl.style(f"color: {p['bad_fg']};")
+            alert_lbl.text = d["alert_over"](r_now)
+        elif alert_level == "tight":
+            alert_box.style(f"background-color: {p['warn_bg']}; border: 1px solid {p['warn_fg']};")
+            alert_lbl.style(f"color: {p['warn_fg']};")
+            alert_lbl.text = d["alert_tight"](r_now)
+        else:
+            alert_box.style(f"background-color: {p['ok_bg']}; border: 1px solid {p['ok_fg']};")
+            alert_lbl.style(f"color: {p['ok_fg']};")
+            alert_lbl.text = d["alert_safe"](r_now)
+
+        bd_title_lbl.text = d["bd_title"]
+        bd_title_lbl.style(f"color: {p['text_sub']};")
+        bd_fare_lbl.text = d["bd_fare"](r_now)
+        bd_fare_lbl.style(f"color: {p['text_main']};")
+        bd_load_lbl.text = d["bd_load"](r_now)
+        bd_load_lbl.style(f"color: {p['text_main']};")
+        bd_food_lbl.text = d["bd_food"](r_now)
+        bd_food_lbl.style(f"color: {p['accent']};")
+        bd_proj_lbl.text = d["bd_proj"](r_now)
+        bd_proj_lbl.style(f"color: {p['gold']};")
+
+        tips_title_lbl.text = d["tips_title"]
+        tips_title_lbl.style(f"color: {p['gold']};")
+        tips_list_col.clear()
+        with tips_list_col:
+            for tip_line in build_tipid_advice(r_now, STATE["lang"]):
+                ui.label(tip_line).classes("text-xs leading-relaxed").style(f"color: {p['text_main']};")
+
+        limits_acc_lbl.text = d["limits_acc_title"]
+        limits_acc_lbl.style(f"color: {p['accent']};")
+
+        how_card.style(f"background-color: {p['card_bg']}; border: 1.5px solid {p['hero_border']}; color: {p['text_main']};")
+        for hbox in (how_box_1, how_box_2, how_box_3):
+            hbox.style(f"background-color: {p['sub_bg']}; border: 1px solid {p['sub_border']};")
+        how_title_lbl.text = d["how_title"]
+        how_title_lbl.style(f"color: {p['text_main']};")
+        how_s1_t.text = d["how_s1_t"]
+        how_s1_t.style(f"color: {p['accent']};")
+        how_s1_d.text = d["how_s1_d"]
+        how_s1_d.style(f"color: {p['text_main']};")
+        how_s2_t.text = d["how_s2_t"]
+        how_s2_t.style(f"color: {p['gold']};")
+        how_s2_d.text = d["how_s2_d"]
+        how_s2_d.style(f"color: {p['text_main']};")
+        how_s3_t.text = d["how_s3_t"]
+        how_s3_t.style(f"color: {p['accent']};")
+        how_s3_d.text = d["how_s3_d"]
+        how_s3_d.style(f"color: {p['text_main']};")
+        how_close_btn.text = d["how_close"]
+        how_close_btn.style(f"background-color: {p['active_bg']} !important; color: #FFFFFF !important;")
+
+        actual_card.style(f"background-color: {p['card_bg']}; border: 1.5px solid {p['hero_border']}; color: {p['text_main']};")
+        actual_title_lbl.text = d["actual_modal_title"]
+        actual_title_lbl.style(f"color: {p['text_main']};")
+        actual_input.props(f'label="{d["actual_modal_label"]}"')
+        actual_save_btn.text = d["actual_save_btn"]
+        actual_save_btn.style(f"background-color: {p['active_bg']} !important; color: #FFFFFF !important;")
+        actual_cancel_btn.text = d["actual_cancel_btn"]
+        actual_cancel_btn.style(f"background-color: {p['nav_bg']} !important; color: {p['text_main']} !important;")
+
+        c1_card.style(f"background-color: {p['sub_bg']}; border: 1px solid {p['sub_border']};")
+        c2_card.style(f"background-color: {p['sub_bg']}; border: 1px solid {p['sub_border']};")
+        c3_card.style(f"background-color: {p['hyb_bg']}; border: 1.5px solid {p['hyb_border']};")
+
+        toggle_fg = "#FFFFFF" if STATE["dark"] else p["text_main"]
+        mode_btn.text = d["mode_light_sign"] if STATE["dark"] else d["mode_dark_sign"]
+        mode_btn.style(
+            f"background-color: {p['nav_bg']} !important; color: {p['gold'] if STATE['dark'] else p['text_main']} !important; border: 1.5px solid {p['accent']};"
+        )
+
+        lang_btn.text = d["lang_btn"] if expanded else d["lang_sign"]
+        lang_btn.classes(remove="justify-center justify-start px-1 px-3", add="justify-start px-3" if expanded else "justify-center px-1")
+        lang_btn.style(f"background-color: {p['nav_bg']} !important; color: {toggle_fg} !important;")
+
+        how_btn.text = d["how_btn"]
+        how_btn.style(f"background-color: {p['nav_bg']} !important; color: {p['accent']} !important; border: 1px solid {p['accent']};")
+
+        hero_l1_lbl.text = d["hero_l1"]
+        hero_l1_lbl.style(f"color: {p['text_main']};")
+        hero_l2_lbl.text = d["hero_l2"]
+        hero_l2_lbl.style(f"color: {p['accent']};")
+        hero_sub_lbl.text = d["hero_sub"]
+        hero_sub_lbl.style(f"color: {p['text_sub']};")
+
+        status_lbl.text = status_msg if status_msg is not None else d["status_ready"]
+        status_lbl.style(f"color: {p['accent']};")
+
+        sec1_title_lbl.text = d["sec1_title"]
+        sec1_title_lbl.style(f"color: {p['text_main']};")
+        sec1_step_lbl.text = d["sec1_step"]
+        sec1_step_lbl.style(f"color: {p['text_sub']};")
+
+        total_in.props(f'label="{d["total"]}" placeholder="{d["ph_total"]}"')
+        days_in.props(f'label="{d["days"]}" placeholder="{d["ph_days"]}"')
+        fare_in.props(f'label="{d["fare"]}" placeholder="{d["ph_fare"]}"')
+        load_in.props(f'label="{d["load"]}" placeholder="{d["ph_load"]}"')
+        no_fare_cb.text = d["cb_no_fare"]
+        no_load_cb.text = d["cb_no_load"]
+
+        predict_btn.text = d["predict_btn"]
+        predict_btn.style(f"background-color: {p['cta_bg']} !important; color: {p['cta_fg']} !important;")
+
+        retrain_btn.text = d["retrain_btn"]
+        retrain_btn.style(f"background-color: {p['nav_bg']} !important; color: {p['accent']} !important; border: 1px solid {p['accent']};")
+
+        guide_lbl.text = d["guide"](r_now)
+        guide_lbl.style(f"color: {p['accent']};")
+
+        c1_badge_lbl.text = d["c1_badge"]
+        c2_badge_lbl.text = d["c2_badge"]
+        c3_badge_lbl.text = d["c3_badge"]
+        for b_lbl in (c1_badge_lbl, c2_badge_lbl, c3_badge_lbl):
+            b_lbl.style(f"background-color: {p['badge_bg']}; color: {p['accent']};")
+
+        c1_title_lbl.text = d["c1_title"]
+        c2_title_lbl.text = d["c2_title"]
+        c3_title_lbl.text = d["c3_title"]
+        for t_lbl in (c1_title_lbl, c2_title_lbl, c3_title_lbl):
+            t_lbl.style(f"color: {p['text_main']};")
+
+        c1_sub_lbl.text = d["c1_sub"]
+        c2_sub_lbl.text = d["c2_sub"]
+        c3_sub_lbl.text = d["c3_sub"]
+        for s_lbl in (c1_sub_lbl, c2_sub_lbl, c3_sub_lbl):
+            s_lbl.style(f"color: {p['text_sub']};")
+
+        custom_val_lbl.text = f"₱{r_now['custom_pred']:.2f}"
+        custom_val_lbl.style(f"color: {p['text_main']};")
+        ml_val_lbl.text = f"₱{r_now['ml_pred']:.2f}"
+        ml_val_lbl.style(f"color: {p['gold']};")
+        hybrid_val_lbl.text = f"₱{r_now['hybrid_pred']:.2f}"
+        hybrid_val_lbl.style(f"color: {p['accent']};")
+
+        sec4_title_lbl.text = d["sec4_title"]
+        sec4_title_lbl.style(f"color: {p['text_main']};")
+        sec4_note_lbl.text = d["sec4_note"]
+        sec4_note_lbl.style(f"color: {p['text_sub']};")
+        refresh_hist_btn.text = d["refresh_hist_btn"]
+        refresh_hist_btn.style(f"background-color: {p['active_bg']} !important; color: #FFFFFF !important;")
+        delete_all_btn.text = d["delete_all_btn"]
+        delete_all_btn.style(f"background-color: {p['bad_bg']} !important; color: {p['bad_fg']} !important; border: 1px solid {p['bad_fg']};")
+
+    def toggle_nav():
+        STATE["nav_expanded"] = not STATE["nav_expanded"]
+        apply_ui()
+
+    def toggle_accordion(state_key: str):
+        STATE[state_key] = not STATE[state_key]
+        apply_ui()
+
+    def set_tab(name: str):
+        STATE["tab"] = name
+        if name == "history":
+            refresh_history_ui()
+        apply_ui(animate_tab=True)
+
+    def toggle_lang():
+        STATE["lang"] = "en" if STATE["lang"] == "tl" else "tl"
+        refresh_history_ui()
+        apply_ui()
+
+    def toggle_mode():
+        STATE["dark"] = not STATE["dark"]
+        apply_ui()
+
+    def on_retrain_model():
+        if not _recalculate_current_view(retrain=True):
+            return
+        apply_ui(status_msg=tr()["status_retrained"])
+
+    def on_predict():
+        d = tr()
+        if not _recalculate_current_view(retrain=False):
+            return
+
+        res = PRED_HOLDER["data"]
+        try:
+            tot_val = float((total_in.value or "").strip() or 1000.0)
+            days_val = int(float((days_in.value or "").strip() or 5))
+            fare_val = float((fare_in.value or "").strip() or 0.0)
+            load_val = float((load_in.value or "").strip() or 0.0)
+            save_prediction({
+                "total_budget": tot_val,
+                "days": days_val,
+                "fare": fare_val,
+                "school_load": load_val,
+                "savings_pct": 0.0,
+                "prev_spent": 0.0,
+                "custom_pred": res["custom_pred"],
+                "ml_pred": res["ml_pred"],
+                "hybrid_pred": res["hybrid_pred"],
+            })
+            STATE["session_computed_count"] += 1
+            refresh_history_ui()
+        except Exception as e:
+            ui.notify(f"History save warning: {e}", type="warning")
+
+        apply_ui(status_msg=d["status_done"])
+
+    apply_ui()
+    refresh_history_ui()
 
 
 def run_nicegui_app():
