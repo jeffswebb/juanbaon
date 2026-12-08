@@ -84,7 +84,7 @@ def _map_student_spending_row(row):
 
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATASET_PATH = os.path.join(BASE_DIR, "student_spending (1).csv")
+DATASET_PATH = os.path.join(BASE_DIR, "student_spending.csv")
 WEIGHTS_CACHE_PATH = os.path.join(BASE_DIR, "model_weights_nosavings.json")
 
 
