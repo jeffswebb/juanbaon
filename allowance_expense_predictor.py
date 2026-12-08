@@ -282,7 +282,7 @@ def build_tipid_advice(r: dict, lang: str) -> list[str]:
     if lang == "tl":
         if r["alert_level"] == "high_fixed":
             shortfall = r["fixed_daily"] - r["daily_budget"]
-            tips.append(f"• Kulang ng ₱{shortfall:.2f}/araw ang daily budget para sa pamasahe at load pa lang—mag-weekly load promo o bawasan ang hindi kailangang biyahe.")
+            tips.append(f"• Kulang ng ₱{shortfall:.2f}/araw ang daily budget para sa transportasyon at load pa lang—mag-weekly load promo o bawasan ang hindi kailangang biyahe.")
         elif r["alert_level"] == "over":
             excess = abs(r["remaining_vs_budget"])
             tips.append(f"• Bawasan ng ₱{excess:.2f}/araw ang gastos sa pagkain at snacks para magkasya ang baon hanggang {r['days']} araw ng pasok.")
@@ -292,9 +292,9 @@ def build_tipid_advice(r: dict, lang: str) -> list[str]:
             tips.append(f"• Maganda ang hati ng baon mo para sa {r['days']} araw: kung susundin ang ₱{r['hybrid_pred']:.2f}/araw limit, may matitirang ₱{r['estimated_week_leftover']:.2f} sa dulo ng linggo.")
 
         if r["school_load"] >= 20.0:
-            tips.append(f"• Tip sa Load (₱{r['school_load']:.2f}/araw): Mas mura ang weekly data/student promo kaysa araw-araw na pagpapaload.")
+            tips.append(f"• Tip sa Load (₱{r['school_load']:.2f}/linggo): Mas mura ang weekly student data promo kaysa araw-araw na pagpapaload.")
         if r["fare"] >= 40.0:
-            tips.append(f"• Tip sa Pamasahe (₱{r['fare']:.2f}/araw): Laging ipakita ang Student ID para sa student discount at maglakad na lang sa malalapit na lakad.")
+            tips.append(f"• Tip sa Transportasyon (₱{r['fare']:.2f}/araw): Laging ipakita ang Student ID para sa discount o planuhin ang ruta upang makatipid sa pamasahe o gasolina.")
         if r["est_food"] > 0:
             snack_cap = round(r["est_food"] * 0.25, 2)
             meal_cap = round(r["est_food"] - snack_cap, 2)
@@ -302,7 +302,7 @@ def build_tipid_advice(r: dict, lang: str) -> list[str]:
     else:
         if r["alert_level"] == "high_fixed":
             shortfall = r["fixed_daily"] - r["daily_budget"]
-            tips.append(f"• Daily budget is short by ₱{shortfall:.2f}/day for fare and load alone—switch to a weekly load promo or cut extra trips.")
+            tips.append(f"• Daily budget is short by ₱{shortfall:.2f}/day for transportation and load alone—switch to a weekly load promo or cut extra trips.")
         elif r["alert_level"] == "over":
             excess = abs(r["remaining_vs_budget"])
             tips.append(f"• Trim ₱{excess:.2f}/day from food and snacks so your allowance lasts across all {r['days']} school days.")
@@ -312,9 +312,9 @@ def build_tipid_advice(r: dict, lang: str) -> list[str]:
             tips.append(f"• Healthy plan for {r['days']} school days: keeping daily spend near ₱{r['hybrid_pred']:.2f}/day can leave around ₱{r['estimated_week_leftover']:.2f} unspent.")
 
         if r["school_load"] >= 20.0:
-            tips.append(f"• Data Load Tip (₱{r['school_load']:.2f}/day): Weekly student/data promos usually cost less than daily load top-ups.")
+            tips.append(f"• Connectivity Tip (₱{r['school_load']:.2f}/week): Weekly student data promos usually cost less than daily load top-ups.")
         if r["fare"] >= 40.0:
-            tips.append(f"• Fare Tip (₱{r['fare']:.2f}/day): Present your Student ID for student fare discounts and walk short distances.")
+            tips.append(f"• Transportation Tip (₱{r['fare']:.2f}/day): Present your Student ID for fare discounts or optimize your daily route to save on fare or fuel.")
         if r["est_food"] > 0:
             snack_cap = round(r["est_food"] * 0.25, 2)
             meal_cap = round(r["est_food"] - snack_cap, 2)
@@ -332,7 +332,7 @@ STATE = {
     "acc_limits_open": True,
     "session_computed_count": 0,
 }
-PRED_HOLDER = {"data": compute_single_prediction(1000.0, 5, 40.0, 20.0)}
+PRED_HOLDER = {"data": compute_single_prediction(1000.0, 5, 40.0, 100.0)}
 
 I18N = {
     "tl": {
@@ -346,11 +346,11 @@ I18N = {
         "how_btn": "? Paano Gamitin",
         "how_title": "Paano Gumagana ang JuanBaon",
         "how_s1_t": "1. Ilagay ang Weekly Baon at Araw ng Pasok",
-        "how_s1_d": "Hinahati ang kabuuang baon sa mga araw ng pasok at inuuna ang pamasahe at school/data load.",
+        "how_s1_d": "Hinahati ang kabuuang baon sa mga araw ng pasok at inuuna ang transportasyon (pamasahe o gasolina) at internet/data load.",
         "how_s2_t": "2. Kuwentahin ang Safe Daily Spend Limit",
         "how_s2_d": "Pinagsasama ang Budget Rule Engine at ML Model upang malaman ang ligtas na gastos kada araw nang hindi kinakapos bago matapos ang linggo.",
         "how_s3_t": "3. Sundin ang Smart Tipid Tips",
-        "how_s3_d": "Nagbibigay ang system ng konkretong payo sa pagkain at load base sa eksaktong budget mo.",
+        "how_s3_d": "Nagbibigay ang system ng konkretong payo sa pagkain, transportasyon, at load base sa eksaktong budget mo.",
         "how_close": "Isara",
         "lang_btn": "⇄ English",
         "lang_sign": "⇄ EN",
@@ -364,17 +364,19 @@ I18N = {
         "sec1_step": "Ilagay ang iyong baon sa isang linggo at araw ng pasok, tapos i-click ang 'Compute Budget & Tips'.",
         "total": "Kabuuang Baon sa Isang Linggo (₱)",
         "days": "Ilang Araw ang Pasok",
-        "fare": "Pamasahe Balikan / Araw (₱)",
-        "load": "Weekly School / Data Load (₱)",
+        "transpo_active": "Pamasahe / Gasolina",
+        "transpo_bh": "BH / Lakad (₱0)",
+        "transpo_amt": "Pamasahe o Gasolina / Araw (₱)",
+        "conn_load": "Load / Data",
+        "conn_wifi": "May WiFi (₱0)",
+        "load": "Weekly Load / Data (₱)",
         "ph_total": "Hal. 1000",
         "ph_days": "Hal. 5",
         "ph_fare": "Hal. 40",
         "ph_load": "Hal. 100 / linggo",
-        "cb_no_fare": "Naka-boarding house / Hindi namamasahe (₱0)",
-        "cb_no_load": "May WiFi / Hindi nagloload (₱0)",
         "predict_btn": "▶ Compute Budget & Tips",
         "retrain_btn": "⚡ Retrain Model",
-        "guide": lambda r: f"Daily Budget: ₱{r['daily_budget']:.2f}   •   Fixed (Pamasahe+Load): ₱{r['fixed_daily']:.2f}",
+        "guide": lambda r: f"Daily Budget: ₱{r['daily_budget']:.2f}   •   Fixed (Transpo+Load): ₱{r['fixed_daily']:.2f}",
         "status_ready": "Handa na para planuhin ang iyong weekly baon at makatipid.",
         "status_done": "Na-compute na ang daily budget plan, tipid tips, at na-save sa history.",
         "status_retrained": "Na-retrain ang ML model at na-update ang current compute view.",
@@ -382,10 +384,10 @@ I18N = {
         "alert_safe": lambda r: f"PASOK SA WEEKLY BAON: May ₱{r['remaining_vs_budget']:.2f}/araw buffer ka pa at tinatayang ₱{r['estimated_week_leftover']:.2f} ang matitipid sa {r['days']} araw.",
         "alert_tight": lambda r: f"SAKTO LANG ANG BAON: ₱{r['est_food']:.2f}/araw lang ang natitira sa pagkain—sundin ang tipid tips sa ibaba para umabot sa huling araw ng pasok.",
         "alert_over": lambda r: f"BABALA SA BUDGET: Lagpas ng ₱{abs(r['remaining_vs_budget']):.2f}/araw ang tinatayang gastos—bawasan ang meryenda o dagdag gastos.",
-        "alert_high_fixed": lambda r: f"KULANG SA FIXED COST: Mas malaki ang pamasahe + load (₱{r['fixed_daily']:.2f}) kaysa daily budget (₱{r['daily_budget']:.2f})—mag-weekly load promo o tipirin ang biyahe.",
+        "alert_high_fixed": lambda r: f"KULANG SA FIXED COST: Mas malaki ang transpo + load (₱{r['fixed_daily']:.2f}) kaysa daily budget (₱{r['daily_budget']:.2f})—mag-weekly load promo o tipirin ang biyahe.",
         "bd_title": "Hati ng Pang-araw-araw na Baon",
-        "bd_fare": lambda r: f"Pamasahe: ₱{r['fare']:.2f}",
-        "bd_load": lambda r: f"Load: ₱{r['school_load']:.2f}",
+        "bd_fare": lambda r: f"Transportasyon: ₱{r['fare']:.2f}",
+        "bd_load": lambda r: f"Weekly Load: ₱{r['school_load']:.2f}",
         "bd_food": lambda r: f"Safe Food / Needs: ₱{r['est_food']:.2f}",
         "bd_proj": lambda r: f"Est. {r['days']}d Spend: ₱{r['projected_period_spend']:.2f}",
         "tips_title": "Smart Tipid Tips",
@@ -421,11 +423,11 @@ I18N = {
         "how_btn": "? How It Works",
         "how_title": "How JuanBaon Works",
         "how_s1_t": "1. Enter Weekly Allowance & School Days",
-        "how_s1_d": "Divides your weekly allowance across school days and prioritizes daily fare and school/data load.",
+        "how_s1_d": "Divides your weekly allowance across school days and prioritizes daily transportation (fare or fuel) and internet/data load.",
         "how_s2_t": "2. Computes Safe Daily Spend Limit",
         "how_s2_d": "Blends the Budget Rule Engine and ML Model to recommend a safe daily spend cap so you never run short before Friday.",
         "how_s3_t": "3. Follow Smart Money-Saving Tips",
-        "how_s3_d": "Gives tailored tips on meals and load based on your exact numbers.",
+        "how_s3_d": "Gives tailored tips on meals, transportation, and load based on your exact numbers.",
         "how_close": "Close",
         "lang_btn": "⇄ Tagalog",
         "lang_sign": "⇄ TL",
@@ -439,17 +441,19 @@ I18N = {
         "sec1_step": "Enter your weekly allowance and school days, then click 'Compute Budget & Tips'.",
         "total": "Total Weekly Allowance (₱)",
         "days": "Number of School Days",
-        "fare": "Round-Trip Fare / Day (₱)",
-        "load": "Weekly School / Data Load (₱)",
+        "transpo_active": "Fare / Fuel",
+        "transpo_bh": "BH / Walk (₱0)",
+        "transpo_amt": "Daily Fare or Fuel (₱)",
+        "conn_load": "Load / Data",
+        "conn_wifi": "Has WiFi (₱0)",
+        "load": "Weekly Load / Data (₱)",
         "ph_total": "e.g. 1000",
         "ph_days": "e.g. 5",
         "ph_fare": "e.g. 40",
         "ph_load": "e.g. 100 / week",
-        "cb_no_fare": "Boarding House / No Fare (₱0)",
-        "cb_no_load": "Has WiFi / No Data Load (₱0)",
         "predict_btn": "▶ Compute Budget & Tips",
         "retrain_btn": "⚡ Retrain Model",
-        "guide": lambda r: f"Daily Budget: ₱{r['daily_budget']:.2f}   •   Fixed (Fare+Load): ₱{r['fixed_daily']:.2f}",
+        "guide": lambda r: f"Daily Budget: ₱{r['daily_budget']:.2f}   •   Fixed (Transpo+Load): ₱{r['fixed_daily']:.2f}",
         "status_ready": "Ready to plan your weekly allowance and saving tips.",
         "status_done": "Daily budget plan and saving tips updated and saved to history.",
         "status_retrained": "ML model retrained and current compute view updated.",
@@ -457,10 +461,10 @@ I18N = {
         "alert_safe": lambda r: f"ON TRACK: You have ₱{r['remaining_vs_budget']:.2f}/day buffer and an estimated ₱{r['estimated_week_leftover']:.2f} unspent over {r['days']} school days.",
         "alert_tight": lambda r: f"TIGHT ALLOWANCE: Only ₱{r['est_food']:.2f}/day left for meals—follow the saving tips below to last all week.",
         "alert_over": lambda r: f"BUDGET WARNING: Forecast exceeds daily budget by ₱{abs(r['remaining_vs_budget']):.2f}/day—trim snacks or extra spend.",
-        "alert_high_fixed": lambda r: f"FIXED COST SHORTFALL: Fare + load (₱{r['fixed_daily']:.2f}) exceeds daily budget (₱{r['daily_budget']:.2f})—use weekly load promos or cut extra trips.",
+        "alert_high_fixed": lambda r: f"FIXED COST SHORTFALL: Transpo + load (₱{r['fixed_daily']:.2f}) exceeds daily budget (₱{r['daily_budget']:.2f})—use weekly load promos or cut extra trips.",
         "bd_title": "Daily Allowance Allocation",
-        "bd_fare": lambda r: f"Fare: ₱{r['fare']:.2f}",
-        "bd_load": lambda r: f"Load: ₱{r['school_load']:.2f}",
+        "bd_fare": lambda r: f"Transportation: ₱{r['fare']:.2f}",
+        "bd_load": lambda r: f"Weekly Load: ₱{r['school_load']:.2f}",
         "bd_food": lambda r: f"Safe Food / Needs: ₱{r['est_food']:.2f}",
         "bd_proj": lambda r: f"Est. {r['days']}d Spend: ₱{r['projected_period_spend']:.2f}",
         "tips_title": "Smart Money-Saving Tips",
@@ -548,6 +552,33 @@ def index_page():
     .font-mono-num, .font-mono-num input {
         font-family: "JetBrains Mono", Consolas, monospace !important;
         font-variant-numeric: tabular-nums;
+    }
+    .baon-input .q-field__control {
+        padding-left: 14px !important;
+        padding-right: 10px !important;
+        border-radius: 12px !important;
+    }
+    .baon-input .q-field__native, .baon-input input {
+        padding-left: 2px !important;
+        padding-right: 8px !important;
+    }
+    .baon-input .q-field__label {
+        left: 2px !important;
+    }
+    .inline-slot-select {
+        border-left: 1px solid rgba(167, 139, 250, 0.35) !important;
+        padding-left: 10px !important;
+        padding-right: 6px !important;
+        margin-left: 4px !important;
+    }
+    .inline-slot-select .q-field__control, .inline-slot-select .q-field__native {
+        min-height: 28px !important;
+        height: 28px !important;
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+        padding-left: 4px !important;
+        padding-right: 4px !important;
+        font-size: 11px !important;
     }
     .ui-btn {
         border-radius: 12px !important;
@@ -702,7 +733,7 @@ def index_page():
         actual_card = ui.column().classes("w-full max-w-[400px] p-5 rounded-2xl gap-3")
         with actual_card:
             actual_title_lbl = ui.label("").classes("font-head text-lg font-bold")
-            actual_input = ui.input(value="", placeholder="0.00").props("outlined dense").classes("w-full font-mono-num")
+            actual_input = ui.input(value="", placeholder="0.00").props("outlined dense").classes("w-full font-mono-num baon-input")
             with ui.row().classes("w-full justify-end gap-2"):
                 actual_cancel_btn = ui.button("", on_click=actual_dialog.close).classes("ui-btn font-head font-bold px-3 py-1")
                 actual_save_btn = ui.button("", on_click=lambda: submit_actual_spent()).classes("ui-btn font-head font-bold px-4 py-1")
@@ -748,31 +779,51 @@ def index_page():
                     sec1_title_lbl = ui.label("").classes("font-head text-lg sm:text-xl font-bold")
                     sec1_step_lbl = ui.label("").classes("text-xs sm:text-sm")
 
-                    def _toggle_fare(e):
-                        if e.value:
+                    def _sync_transpo_field():
+                        mode = transpo_sel.value or "active"
+                        if mode == "bh":
                             fare_in.value = "0"
-                            fare_in.disable()
+                            fare_in.props("readonly")
                         else:
-                            fare_in.enable()
+                            fare_in.props(remove="readonly")
+                            if (fare_in.value or "").strip() == "0":
+                                fare_in.value = ""
 
-                    def _toggle_load(e):
-                        if e.value:
+                    def _sync_conn_field():
+                        mode = conn_sel.value or "load"
+                        if mode == "wifi":
                             load_in.value = "0"
-                            load_in.disable()
+                            load_in.props("readonly")
                         else:
-                            load_in.enable()
+                            load_in.props(remove="readonly")
+                            if (load_in.value or "").strip() == "0":
+                                load_in.value = ""
 
                     with ui.grid(columns=2).classes("w-full gap-3 sm:gap-4 items-start"):
-                        total_in = ui.input(value="").props("outlined dense").classes("w-full font-mono-num")
-                        days_in = ui.input(value="").props("outlined dense").classes("w-full font-mono-num")
+                        total_in = ui.input(value="").props("outlined dense").classes("w-full font-mono-num baon-input")
+                        days_in = ui.input(value="").props("outlined dense").classes("w-full font-mono-num baon-input")
 
-                        with ui.column().classes("w-full gap-0.5"):
-                            fare_in = ui.input(value="").props("outlined dense").classes("w-full font-mono-num")
-                            no_fare_cb = ui.checkbox("Naka-boarding house / Hindi namamasahe (₱0)", on_change=_toggle_fare).props("dense").classes("text-xs pt-0.5 pl-1")
+                        fare_in = ui.input(value="").props("outlined dense").classes("w-full font-mono-num baon-input")
+                        with fare_in.add_slot("append"):
+                            transpo_sel = ui.select(
+                                options={
+                                    "active": "Pamasahe / Gasolina",
+                                    "bh": "BH / Lakad (₱0)",
+                                },
+                                value="active",
+                                on_change=lambda _: _sync_transpo_field(),
+                            ).props("borderless dense options-dense").classes("inline-slot-select min-w-[130px]")
 
-                        with ui.column().classes("w-full gap-0.5"):
-                            load_in = ui.input(value="").props("outlined dense").classes("w-full font-mono-num")
-                            no_load_cb = ui.checkbox("May WiFi / Hindi nagloload (₱0)", on_change=_toggle_load).props("dense").classes("text-xs pt-0.5 pl-1")
+                        load_in = ui.input(value="").props("outlined dense").classes("w-full font-mono-num baon-input")
+                        with load_in.add_slot("append"):
+                            conn_sel = ui.select(
+                                options={
+                                    "load": "Load / Data",
+                                    "wifi": "May WiFi (₱0)",
+                                },
+                                value="load",
+                                on_change=lambda _: _sync_conn_field(),
+                            ).props("borderless dense options-dense").classes("inline-slot-select min-w-[115px]")
 
                     strip_box = ui.column().classes("pred-full-block w-full p-3 rounded-xl gap-2")
                     with strip_box:
@@ -1006,8 +1057,8 @@ def index_page():
         try:
             tot_val = float((total_in.value or "").strip() or 1000.0)
             days_val = int(float((days_in.value or "").strip() or 5))
-            fare_val = float((fare_in.value or "").strip() or 0.0)
-            load_val = float((load_in.value or "").strip() or 0.0)
+            fare_val = 0.0 if (transpo_sel.value == "bh") else float((fare_in.value or "").strip() or 0.0)
+            load_val = 0.0 if (conn_sel.value == "wifi") else float((load_in.value or "").strip() or 0.0)
             res = compute_single_prediction(tot_val, days_val, fare_val, load_val)
         except ValueError:
             apply_ui(status_msg=d["status_err"])
@@ -1187,10 +1238,24 @@ def index_page():
 
         total_in.props(f'label="{d["total"]}" placeholder="{d["ph_total"]}"')
         days_in.props(f'label="{d["days"]}" placeholder="{d["ph_days"]}"')
-        fare_in.props(f'label="{d["fare"]}" placeholder="{d["ph_fare"]}"')
+        fare_in.props(f'label="{d["transpo_amt"]}" placeholder="{d["ph_fare"]}"')
         load_in.props(f'label="{d["load"]}" placeholder="{d["ph_load"]}"')
-        no_fare_cb.text = d["cb_no_fare"]
-        no_load_cb.text = d["cb_no_load"]
+
+        cur_transpo = transpo_sel.value or "active"
+        transpo_sel.options = {
+            "active": d["transpo_active"],
+            "bh": d["transpo_bh"],
+        }
+        transpo_sel.value = cur_transpo
+        transpo_sel.update()
+
+        cur_conn = conn_sel.value or "load"
+        conn_sel.options = {
+            "load": d["conn_load"],
+            "wifi": d["conn_wifi"],
+        }
+        conn_sel.value = cur_conn
+        conn_sel.update()
 
         predict_btn.text = d["predict_btn"]
         predict_btn.style(f"background-color: {p['cta_bg']} !important; color: {p['cta_fg']} !important;")
@@ -1272,8 +1337,8 @@ def index_page():
         try:
             tot_val = float((total_in.value or "").strip() or 1000.0)
             days_val = int(float((days_in.value or "").strip() or 5))
-            fare_val = float((fare_in.value or "").strip() or 0.0)
-            load_val = float((load_in.value or "").strip() or 0.0)
+            fare_val = 0.0 if (transpo_sel.value == "bh") else float((fare_in.value or "").strip() or 0.0)
+            load_val = 0.0 if (conn_sel.value == "wifi") else float((load_in.value or "").strip() or 0.0)
             save_prediction({
                 "total_budget": tot_val,
                 "days": days_val,
